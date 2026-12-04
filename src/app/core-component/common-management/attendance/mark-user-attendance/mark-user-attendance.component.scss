@@ -1,0 +1,30 @@
+.attendance {
+  max-width: 38rem;
+}
+
+.preview {
+  position: relative;
+  overflow: hidden;
+  border-radius: .5rem;
+
+  video {
+    display: block;
+    width: 100%;
+    transform: scaleX(-1);
+  }
+}
+
+.guide {
+  position: absolute;
+  inset: 5% 16%;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  border-radius: .5rem;
+}

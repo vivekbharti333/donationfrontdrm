@@ -1,0 +1,51 @@
+<section class="card enrollment">
+  <div class="card-body">
+    <h1 class="h4">Enroll face for attendance</h1>
+    @if (!loginId) {
+      <p role="alert">Sign in to enroll your face.</p>
+    } @else {
+      <p>{{ photos.length }} of {{ angles.length }} photos captured</p>
+    }
+
+    <div class="preview" [hidden]="!cameraReady">
+      <video #preview muted playsinline aria-label="Camera preview"></video>
+      <span class="guide" aria-hidden="true"></span>
+    </div>
+
+    @if (cameraReady && photos.length < angles.length) {
+      <p class="mt-3" aria-live="polite">
+        {{ angles[photos.length] }} and keep your face inside the oval.
+      </p>
+      <button type="button" class="btn btn-primary" (click)="takePhoto()" [disabled]="waitingForFace">
+        {{ waitingForFace ? 'Waiting for centered faceΓÇª' : 'Take photo' }}
+      </button>
+      <button type="button" class="btn btn-outline-secondary ms-2" (click)="stopCamera()">Stop camera</button>
+    }
+
+    @if (photos.length) {
+      <div class="photos my-3">
+        @for (photo of photos; track $index) {
+          <img [src]="photo" [alt]="angles[$index]">
+        }
+      </div>
+    }
+
+    @if (loginId && !cameraReady && photos.length < angles.length) {
+      <button type="button" class="btn btn-primary" (click)="startCamera()" [disabled]="opening">
+        {{ opening ? 'Opening cameraΓÇª' : 'Start camera' }}
+      </button>
+    }
+
+    @if (photos.length === angles.length) {
+      <button type="button" class="btn btn-primary" (click)="submit()" [disabled]="saving">
+        {{ saving ? 'SavingΓÇª' : 'Save enrollment' }}
+      </button>
+      <button type="button" class="btn btn-outline-secondary ms-2" (click)="retakePhotos()" [disabled]="saving">
+        Retake photos
+      </button>
+    }
+
+    @if (message) { <p class="mt-3 mb-0" role="status">{{ message }}</p> }
+    @if (error) { <p class="mt-3 mb-0 text-danger" role="alert">{{ error }}</p> }
+  </div>
+</section>

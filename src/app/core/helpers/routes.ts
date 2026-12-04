@@ -939,7 +939,13 @@ export class routes {
   public static get commonManagement(): string {
     return this.core + '/common-management';
   }
-   public static get usesLimit(): string {
+  public static get enrollUserAttendance(): string {
+    return this.commonManagement + '/enroll-user-attendance';
+  }
+  public static get markUserAttendance(): string {
+    return this.commonManagement + '/mark-user-attendance';
+  }
+  public static get usesLimit(): string {
     return this.commonManagement + '/uses-limit';
   }
 

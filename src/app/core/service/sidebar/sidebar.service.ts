@@ -140,6 +140,24 @@ export class SidebarService {
             },
           ],
         },
+         {
+          menuValue: 'Attendance Management',
+          hasSubRoute: true,
+          showSubRoute: false,
+          icon: 'users',
+          subMenus: [
+            {
+              menuValue: 'Enroll Attendance',
+              route: routes.enrollUserAttendance,
+              permission: 'create-user',
+            },
+            {
+              menuValue: 'Mark Attendance',
+              route: routes.markUserAttendance,
+              permission: 'create-user',
+            },
+          ],
+        },
         {
           menuValue: 'Donation Management',
           hasSubRoute: true,

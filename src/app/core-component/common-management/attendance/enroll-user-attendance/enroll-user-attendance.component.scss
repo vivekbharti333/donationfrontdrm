@@ -1,0 +1,37 @@
+.enrollment {
+  max-width: 38rem;
+}
+
+.preview {
+  position: relative;
+  background: #171717;
+  overflow: hidden;
+  border-radius: .5rem;
+
+  video {
+    display: block;
+    width: 100%;
+    transform: scaleX(-1);
+  }
+}
+
+.guide {
+  position: absolute;
+  inset: 5% 16%;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+
+  img {
+    width: 4rem;
+    height: 4rem;
+    object-fit: cover;
+    border-radius: .25rem;
+  }
+}

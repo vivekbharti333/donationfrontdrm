@@ -9,6 +9,16 @@ const routes: Routes = [
     path: '',
     component: AttendenceComponent,
     children: [
+      {
+        path: 'enroll-user-attendance',
+        loadComponent: () => import('../../common-management/attendance/enroll-user-attendance/enroll-user-attendance.component')
+          .then(module => module.EnrollUserAttendanceComponent),
+      },
+      {
+        path: 'mark-user-attendance',
+        loadComponent: () => import('../../common-management/attendance/mark-user-attendance/mark-user-attendance.component')
+          .then(module => module.MarkUserAttendanceComponent),
+      },
       { path: 'attendance-admin', component: AttendanceAdminComponent },
       { path: 'attendance-employee', component: AttendanceEmployeeComponent },
     ],
