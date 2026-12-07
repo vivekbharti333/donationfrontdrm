@@ -114,7 +114,7 @@
                         <input class="form-control" type="text" pInputText formControlName="invoiceInitial" maxlength="100">
                         <small class="field-error" *ngIf="addInvoiceHeaderForm.get('invoiceInitial')?.touched && addInvoiceHeaderForm.get('invoiceInitial')?.invalid">Invoice initial is required.</small>
                     </div>
-                    <div class="col-sm-4 form-group">
+                    <div class="col-sm-4 form-group" *ngIf="!isSuperadmin">
                         <label class="form-label">Background Color</label>
                         <input class="form-control" type="color" pInputText formControlName="backgroundColor" maxlength="100">
                     </div>
@@ -126,7 +126,7 @@
                         <input class="form-control" type="text" pInputText formControlName="companyFirstName" maxlength="100">
                         <small class="field-error" *ngIf="addInvoiceHeaderForm.get('companyFirstName')?.touched && addInvoiceHeaderForm.get('companyFirstName')?.invalid">Company name is required.</small>
                     </div>
-                    <div class="col-sm-2 form-group">
+                    <div class="col-sm-2 form-group" *ngIf="!isSuperadmin">
                         <label class="form-label">First Name Color</label>
                         <input class="form-control" type="color" pInputText formControlName="companyFirstNameColor" maxlength="100">
                     </div>
@@ -134,7 +134,7 @@
                         <label class="form-label">Last Name</label>
                         <input class="form-control" type="text" pInputText formControlName="companyLastName" maxlength="100">
                     </div>
-                    <div class="col-sm-2 form-group">
+                    <div class="col-sm-2 form-group" *ngIf="!isSuperadmin">
                         <label class="form-label">Last Name Color</label>
                         <input class="form-control" pInputText type="color" formControlName="companyLastNameColor" maxlength="100">
                     </div>
@@ -173,7 +173,11 @@
                         <input class="form-control" pInputText type="text" formControlName="panNumber" maxlength="10">
                     </div>
                     <div class="col-sm-4 form-group">
-                        <label class="form-label">GST Number <span class="text-danger">*</span></label>
+                        <label class="form-label">
+                            {{ isSuperadmin && (loginUser?.service === 'DONATION' || loginUser?.service === 'SCHOOL')
+                                ? 'Registration Number' : 'GST Number' }}
+                            <span class="text-danger">*</span>
+                        </label>
                         <input class="form-control" pInputText type="text" formControlName="gstNumber" maxlength="50">
                     </div>
                     <div class="col-sm-4 form-group">
@@ -190,9 +194,9 @@
                     </div>
                 </div>
 
-                <div class="inner-header" *ngIf="!isSuperadmin">Message Services Details</div>
+                <div class="inner-header">Message Services Details</div>
     
-                <div class="row" *ngIf="!isSuperadmin">
+                <div class="row">
                     <div class="col-sm-4 form-group">
                         <label class="form-label">Email Service</label>
                         <!-- <input class="form-control" pInputText type="text" formControlName="invoiceEmail" maxlength="50"> -->
@@ -285,7 +289,7 @@
     <div class="text-mid mb-3">
         <button type="submit" class="btn btn-submit save-button" [disabled]="loading">
             <span *ngIf="loading" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-            {{ loading ? 'Saving…' : 'Save Receipt Header' }}
+            {{ loading ? 'Saving…' : 'Save Organization Info' }}
         </button>
     </div>
 </form>

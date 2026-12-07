@@ -58,7 +58,7 @@ export class Constant {
     public static INFO = "INFO";
     public static ENQUIRY = "ENQUIRY";
     public static FOLLOWUP = "FOLLOWUP";
-    public static IMPORTAINT = "IMPORTAINT";
+    public static IMPORTAINT = "IMPORTAINT"; 
     public static PENDING_PAYMENT = "PENDING_PAYMENT";
     public static WIN = "WIN";
     public static LOST = "LOST";

@@ -53,14 +53,22 @@ export class AddReceiptHeaderComponent implements OnInit, OnDestroy {
   
 
   ngOnInit() {
-    this.createForms();
     this.checkRoleType();
+    this.createForms();
     this.editor = new Editor();
-    this.superadminId = this.loginUser?.superadminId || this.loginUser?.loginId;
 
-    if (!this.isSuperadmin) {
-      this.getSuperadminList();
+    if (this.isSuperadmin) {
+      const superadminId = this.loginUser?.superadminId;
+      if (superadminId) {
+        this.getInvoiceHeaderList(superadminId, 'BYSUPERADMINID');
+      } else {
+        this.showError('Unable to load receipt headers because the Superadmin ID is missing.');
+      }
+      return;
     }
+
+    this.superadminId = this.loginUser?.superadminId || this.loginUser?.loginId;
+    this.getSuperadminList();
   }
 
    editor!: Editor;
@@ -110,12 +118,12 @@ export class AddReceiptHeaderComponent implements OnInit, OnDestroy {
       alternateMobile: ['', [Validators.required, Validators.pattern('^[0-9]*$')]],
       emailId: ['', [Validators.required, Validators.email]],
       website: ['', Validators.required],
-      receiptDownloadUrl: [''],
+      receiptDownloadUrl: [{ value: '', disabled: this.isSuperadmin }],
       gstNumber: ['', Validators.required],
       panNumber: ['', Validators.required],
-      invoiceEmail: [''],
-	    invoiceSms: [''],
-	    invoiceWhatsApp: [''],
+      invoiceEmail: [{ value: '', disabled: this.isSuperadmin }],
+      invoiceSms: [{ value: '', disabled: this.isSuperadmin }],
+      invoiceWhatsApp: [{ value: '', disabled: this.isSuperadmin }],
       accountHolderName: [''],
       accountNumber: [''],
       ifscCode: [''],
@@ -383,7 +391,7 @@ export class AddReceiptHeaderComponent implements OnInit, OnDestroy {
 
     this.loading = true;
     this.receiptManagementService.saveInvoiceHeader(this.superadminId, {
-      ...this.addInvoiceHeaderForm.value,
+      ...this.addInvoiceHeaderForm.getRawValue(),
       superadminId: this.superadminId,
       service: this.selectedSuperadminService
     })

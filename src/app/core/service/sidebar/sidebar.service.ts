@@ -56,7 +56,7 @@ export class SidebarService {
     return parsePermissions(localStorage.getItem('menuPermission'));
   }
 
-  public getFilteredSidebarData(roleType = '') {
+  public getFilteredSidebarData() {
     const permissions = this.getPermissions();
     return this.sidebarData1
       .map(section => ({
@@ -65,9 +65,7 @@ export class SidebarService {
           .map(menuItem => ({
             ...menuItem,
             subMenus: menuItem.subMenus.filter(subMenuItem =>
-              subMenuItem.permission === 'class-diary'
-                ? ['TEACHER', 'ADMIN', 'SUPERADMIN', 'MAINADMIN'].includes(roleType)
-                : hasMenuPermission(permissions, subMenuItem.permission)
+              hasMenuPermission(permissions, subMenuItem.permission)
             ),
           }))
           .filter(menuItem => menuItem.subMenus.length > 0),
@@ -144,17 +142,17 @@ export class SidebarService {
           menuValue: 'Attendance Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'users',
+          icon: 'check-square',
           subMenus: [
             {
               menuValue: 'Enroll Attendance',
               route: routes.enrollUserAttendance,
-              permission: 'create-user',
+              permission: 'enroll-attendance',
             },
             {
               menuValue: 'Mark Attendance',
               route: routes.markUserAttendance,
-              permission: 'create-user',
+              permission: 'attendance-mark',
             },
           ],
         },
@@ -262,14 +260,14 @@ export class SidebarService {
           ],
         },
         {
-          menuValue: 'Receipt Header Management',
+          menuValue: 'Organization Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'file-text',
+          icon: 'briefcase',
           // base1: 'usermang',
           subMenus: [
             {
-              menuValue: 'Add Receipt Header',
+              menuValue: 'Organization Details',
               route: routes.addReceiptHeader,
               permission: 'add-receipt-header',
             }, 
@@ -452,10 +450,14 @@ export class SidebarService {
               permission:'fee-assignment',
             },
             {
-              menuValue: 'Class Diary', route: routes.schoolManagement + '/class-diary', permission: 'class-diary',
+              menuValue: 'Class Diary', 
+              route: routes.schoolManagement + '/class-diary', 
+              permission: 'class-diary',
             },
             {
-              menuValue: 'Chapter Names', route: routes.schoolManagement + '/chapter-name', permission: 'fee-assignment',
+              menuValue: 'Chapter Names', 
+              route: routes.schoolManagement + '/chapter-name', 
+              permission: 'fee-assignment',
             },
             {
               menuValue: 'Grade Subjects',
@@ -970,14 +972,14 @@ export class SidebarService {
           ],
         },
         {
-          menuValue: 'Receipt Header Management',
+          menuValue: 'Organization Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'users',
+          icon: 'briefcase',
           // base1: 'usermang',
           subMenus: [
             {
-              menuValue: 'Add Receipt Header',
+              menuValue: 'Organization Details',
               route: routes.addReceiptHeader,
               permission: 'add-receipt-header',
             }, 
@@ -1301,14 +1303,14 @@ export class SidebarService {
           ],
         },
         {
-          menuValue: 'Receipt Header Management',
+          menuValue: 'Organization Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'users',
+          icon: 'briefcase',
           // base1: 'usermang',
           subMenus: [
             {
-              menuValue: 'Add Receipt Header',
+              menuValue: 'Organization Details',
               route: routes.addReceiptHeader,
               permission: 'add-receipt-header',
             }, 

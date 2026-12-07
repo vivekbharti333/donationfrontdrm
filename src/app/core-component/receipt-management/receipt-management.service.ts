@@ -39,7 +39,7 @@ export class ReceiptManagementService {
         requestFor: requestFor,
         token: this.loginUser['token'],
         createdBy: superadminId,
-        superadminId: superadminId,
+        superadminId: superadminId, 
       }
     };
     return this.http.post<any>(Constant.Site_Url + "getInvoiceHeaderList", request);

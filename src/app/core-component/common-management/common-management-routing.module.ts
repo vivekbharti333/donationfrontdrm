@@ -8,8 +8,10 @@ import { MarkUserAttendanceComponent } from './attendance/mark-user-attendance/m
 import { UsesLimitComponent } from './uses-limit/uses-limit.component';
 
 const routes: Routes = [
-  { path: 'enroll-uses-attendance', component: EnrollUserAttendanceComponent },
-  { path: 'mark-uses-attendance', component: MarkUserAttendanceComponent },
+  { path: 'enroll-user-attendance', component: EnrollUserAttendanceComponent },
+  { path: 'mark-user-attendance', component: MarkUserAttendanceComponent },
+  { path: 'enroll-uses-attendance', redirectTo: 'enroll-user-attendance', pathMatch: 'full' },
+  { path: 'mark-uses-attendance', redirectTo: 'mark-user-attendance', pathMatch: 'full' },
   { path: 'uses-limit', component: UsesLimitComponent }
 ];
 
