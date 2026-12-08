@@ -23,7 +23,14 @@
             "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
-            "assets": ["src/favicon.ico", "src/assets"],
+            "assets": [
+              "src/favicon.ico",
+              "src/assets",
+              {"glob":"vision_bundle.mjs","input":"node_modules/@mediapipe/tasks-vision","output":"assets/attendance"},
+              {"glob":"*","input":"node_modules/@mediapipe/tasks-vision/wasm","output":"assets/attendance/wasm"},
+              {"glob":"ort.wasm.min.mjs","input":"node_modules/onnxruntime-web/dist","output":"assets/attendance/ort"},
+              {"glob":"ort-wasm-simd-threaded.{mjs,wasm}","input":"node_modules/onnxruntime-web/dist","output":"assets/attendance/ort"}
+            ],
             "styles": [
               "src/assets/icons/fontawesome/css/fontawesome.min.css",
               "src/assets/icons/fontawesome/css/all.min.css",
@@ -114,7 +121,14 @@
             "polyfills": ["zone.js", "zone.js/testing"],
             "tsConfig": "tsconfig.spec.json",
             "inlineStyleLanguage": "scss",
-            "assets": ["src/favicon.ico", "src/assets"],
+            "assets": [
+              "src/favicon.ico",
+              "src/assets",
+              {"glob":"vision_bundle.mjs","input":"node_modules/@mediapipe/tasks-vision","output":"assets/attendance"},
+              {"glob":"*","input":"node_modules/@mediapipe/tasks-vision/wasm","output":"assets/attendance/wasm"},
+              {"glob":"ort.wasm.min.mjs","input":"node_modules/onnxruntime-web/dist","output":"assets/attendance/ort"},
+              {"glob":"ort-wasm-simd-threaded.{mjs,wasm}","input":"node_modules/onnxruntime-web/dist","output":"assets/attendance/ort"}
+            ],
             "styles": ["src/styles.scss"],
             "scripts": []
           }

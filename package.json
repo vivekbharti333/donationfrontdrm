@@ -29,6 +29,7 @@
     "@fullcalendar/list": "^6.1.10",
     "@fullcalendar/timegrid": "^6.1.9",
     "@fullcalendar/web-component": "^6.1.9",
+    "@mediapipe/tasks-vision": "0.10.21",
     "@ng-bootstrap/ng-bootstrap": "^16.0.0",
     "angular-feather": "^6.5.1",
     "bootstrap": "^5.3.3",

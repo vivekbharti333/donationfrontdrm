@@ -14,12 +14,10 @@
 
     @if (cameraReady && photos.length < angles.length) {
       <p class="mt-3" aria-live="polite">
-        {{ angles[photos.length] }} and keep your face inside the oval.
+        {{ challengeInstruction || angles[photos.length] }}
       </p>
-      <button type="button" class="btn btn-primary" (click)="takePhoto()" [disabled]="waitingForFace">
-        {{ waitingForFace ? 'Waiting for centered faceΓÇª' : 'Take photo' }}
-      </button>
-      <button type="button" class="btn btn-outline-secondary ms-2" (click)="stopCamera()">Stop camera</button>
+      <p role="status">{{ feedback }}</p>
+      <button type="button" class="btn btn-outline-secondary" (click)="stopCamera()">Stop camera</button>
     }
 
     @if (photos.length) {
@@ -40,9 +38,7 @@
       <button type="button" class="btn btn-primary" (click)="submit()" [disabled]="saving">
         {{ saving ? 'SavingΓÇª' : 'Save enrollment' }}
       </button>
-      <button type="button" class="btn btn-outline-secondary ms-2" (click)="retakePhotos()" [disabled]="saving">
-        Retake photos
-      </button>
+      <button type="button" class="btn btn-outline-secondary ms-2" (click)="retakePhotos()" [disabled]="saving">Retake photos</button>
     }
 
     @if (message) { <p class="mt-3 mb-0" role="status">{{ message }}</p> }

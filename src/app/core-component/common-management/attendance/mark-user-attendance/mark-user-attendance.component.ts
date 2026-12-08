@@ -1,11 +1,12 @@
-import { Component, DestroyRef, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, OnDestroy, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { FaceLandmarker, FaceLandmarkerResult } from '../face-detection.service';
+import { PresentationCheck } from '../presentation-check';
 import { finalize } from 'rxjs';
+import { LivenessDetectionService } from '../liveness-detection.service';
+import { FaceDetectionService } from '../face-detection.service';
 import { AttendanceService } from '../attendance.service';
-
-interface CameraFaceDetector {
-  detect(video: HTMLVideoElement): Promise<{ boundingBox: DOMRectReadOnly }[]>;
-}
+import { faceQuality, headPose, matchesPose } from '../enroll-user-attendance/enrollment-frame';
 
 @Component({
   selector: 'app-mark-user-attendance',
@@ -16,26 +17,48 @@ interface CameraFaceDetector {
 export class MarkUserAttendanceComponent implements OnDestroy {
   @ViewChild('preview', { static: true }) private preview!: ElementRef<HTMLVideoElement>;
 
+  photo = '';
+  private presentation?: PresentationCheck;
+  private liveFrames = 0;
   cameraReady = false;
   opening = false;
   saving = false;
-  photo = '';
   message = '';
   error = '';
+  feedback = '';
+
+  challengeInstruction = '';
+  private challenge?: LivenessDetectionService;
   private stream?: MediaStream;
-  private detectionTimer?: number;
+  private detector?: FaceLandmarker;
+  private animationFrame?: number;
+  private validSince?: number;
+  private lastFrameAt?: number;
+  private lastVideoTime?: number;
+  private readonly frame = document.createElement('canvas');
+  private readonly quality = document.createElement('canvas');
+
   private destroyed = false;
 
   constructor(
+
     private readonly attendance: AttendanceService,
     private readonly destroyRef: DestroyRef,
-  ) {}
+    private readonly zone: NgZone,
+    private readonly detection: FaceDetectionService,
+  ) {
+
+    this.quality.width = 96;
+    this.quality.height = 96;
+  }
 
   async startCamera(): Promise<void> {
     if (this.opening || this.stream || this.saving) return;
-    this.opening = true;
     this.error = '';
     this.message = '';
+    this.photo = '';
+    this.opening = true;
+    let failure = 'Could not open the camera. Allow camera access and use HTTPS or localhost.';
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -46,77 +69,171 @@ export class MarkUserAttendanceComponent implements OnDestroy {
         return;
       }
       this.stream = stream;
+      stream.getVideoTracks()[0]?.addEventListener('ended', this.cameraEnded);
       const video = this.preview.nativeElement;
       video.srcObject = stream;
       await video.play();
-      if (this.destroyed) return;
-      this.photo = '';
-      this.cameraReady = true;
-      const Detector = (window as Window & {
-        FaceDetector?: new (options: { maxDetectedFaces: number; fastMode: boolean }) => CameraFaceDetector;
-      }).FaceDetector;
-      if (Detector) {
-        try {
-          void this.detectFace(new Detector({ maxDetectedFaces: 2, fastMode: true }), stream);
-        } catch {
-          this.message = 'Center your face and select Take photo.';
-        }
+      if (this.destroyed || this.stream !== stream) return;
+
+      failure = 'Could not load face detection. Check your connection and try again.';
+      const detector = await this.detection.open();
+      if (this.destroyed || this.stream !== stream) {
+        detector.close();
+        return;
       }
+      this.detector = detector;
+      failure = 'Could not load the anti-spoofing model. Attendance capture is unavailable.';
+      const presentation = await PresentationCheck.open();
+      if (this.destroyed || this.stream !== stream) {
+        await presentation.close();
+        return;
+      }
+      this.presentation = presentation;
+      this.challenge = new LivenessDetectionService(performance.now());
+      this.challengeInstruction = this.challenge.instruction;
+      this.cameraReady = true;
+      this.feedback = 'Position your face inside the oval.';
+      this.zone.runOutsideAngular(() => this.analyzeFrame(performance.now()));
     } catch {
-      if (!this.destroyed) {
+      if (!this.destroyed && (this.stream || !this.error)) {
         this.stopCamera();
-        this.error = 'Could not open the camera. Allow camera access and use HTTPS or localhost.';
+        this.error = failure;
       }
     } finally {
       this.opening = false;
     }
   }
 
-  private async detectFace(
-    detector: CameraFaceDetector, stream: MediaStream, centeredSince?: number,
-  ): Promise<void> {
-    if (this.stream !== stream) return;
+  private readonly cameraEnded = (): void => {
+    this.stopCamera();
+    this.error = 'The camera disconnected. Start it again to continue.';
+  };
+
+  private readonly analyzeFrame = async (now: number): Promise<void> => {
     const video = this.preview.nativeElement;
+    const presentation = this.presentation;
+    if (!this.detector || !presentation || !this.challenge) return;
     try {
-      const faces = await detector.detect(video);
-      if (this.stream !== stream) return;
-      const face = faces[0]?.boundingBox;
-      const width = video.videoWidth;
-      const height = video.videoHeight;
-      const centered = faces.length === 1 && face && face.width >= width * 0.18
-        && [face.x, face.right].every(x => [face.y, face.bottom].every(y =>
-          ((x / width - 0.5) / 0.34) ** 2 + ((y / height - 0.5) / 0.45) ** 2 <= 1));
-      const now = performance.now();
-      const start = centered ? centeredSince ?? now : undefined;
-      if (start !== undefined && now - start >= 700) {
-        this.capturePhoto();
-        return;
+      if (document.hidden || (this.lastFrameAt !== undefined && now - this.lastFrameAt > 250)) {
+        this.validSince = undefined;
       }
-      this.detectionTimer = window.setTimeout(() => void this.detectFace(detector, stream, start), 150);
+      if (!document.hidden && video.readyState >= 2 && video.videoWidth
+          && video.currentTime !== this.lastVideoTime
+          && (this.lastFrameAt === undefined || now - this.lastFrameAt >= 80)) {
+        this.lastFrameAt = now;
+        this.lastVideoTime = video.currentTime;
+        const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+        const width = Math.round(video.videoWidth * scale);
+        const height = Math.round(video.videoHeight * scale);
+        if (this.frame.width !== width || this.frame.height !== height) {
+          this.frame.width = width;
+          this.frame.height = height;
+          this.validSince = undefined;
+        }
+        const context = this.frame.getContext('2d');
+        if (!context) throw new Error('Camera frame unavailable');
+        context.drawImage(video, 0, 0, width, height);
+        const result = this.detector.detectForVideo(this.frame, now);
+        let problem = this.validateFrame(result);
+        const matrix = result.facialTransformationMatrixes[0]?.data;
+        {
+          const categories = result.faceBlendshapes[0]?.categories ?? [];
+          const score = (name: string) => categories.find(item => item.categoryName === name)?.score ?? NaN;
+          const frame = !problem && matrix ? { ...headPose(matrix),
+            blinkLeft: score('eyeBlinkLeft'), blinkRight: score('eyeBlinkRight'),
+            smileLeft: score('mouthSmileLeft'), smileRight: score('mouthSmileRight') } : null;
+          const status = this.challenge.update(frame, now);
+          if (status === 'expired') {
+            this.zone.run(() => {
+              this.stopCamera();
+
+              this.error = 'Movement check timed out. Start the camera to retry.';
+            });
+            return;
+          }
+          const instruction = status === 'passed' ? '' : this.challenge.instruction;
+          if (this.challengeInstruction !== instruction) this.zone.run(() => { this.challengeInstruction = instruction; });
+          if (status !== 'passed') problem ||= 'Follow the movement instruction.';
+        }
+        if (!problem && (!matrix || !matchesPose(headPose(matrix), {yaw: 0, pitch: 0}))) {
+          problem = 'Adjust your head to match the instruction above.';
+        }
+        if (!problem) {
+          const live = await presentation.accepts(this.frame, result.faceLandmarks[0]);
+          if (this.presentation !== presentation) return;
+          if (!live) {
+            this.zone.run(() => {
+              this.stopCamera();
+              this.error = 'Could not confirm a live face. Start again in even lighting.';
+            });
+            return;
+          }
+          this.liveFrames++;
+        }
+        if (problem) {
+          this.liveFrames = 0;
+          this.validSince = undefined;
+          this.setFeedback(problem);
+        } else {
+          this.validSince ??= now;
+          if (now - this.validSince >= 500 && this.liveFrames >= 3 && !document.hidden) {
+            const photo = this.frame.toDataURL('image/jpeg', 0.9);
+            if (!photo.startsWith('data:image/jpeg;')) throw new Error('JPEG capture failed');
+            this.zone.run(() => {
+              this.photo = photo;
+              this.stopCamera();
+              this.message = 'Photo captured. Select Mark attendance to submit.';
+            });
+          } else {
+            this.setFeedback('Hold still. Capturing automatically…');
+          }
+        }
+      }
     } catch {
-      if (this.stream === stream) this.message = 'Center your face and select Take photo.';
+      if (this.presentation !== presentation) return;
+      this.zone.run(() => {
+        this.stopCamera();
+        this.error = 'Face detection stopped. Start the camera again to continue.';
+      });
     }
+    if (this.detector) this.animationFrame = requestAnimationFrame(this.analyzeFrame);
+  };
+
+  private setFeedback(feedback: string): void {
+    if (this.feedback !== feedback) this.zone.run(() => { this.feedback = feedback; });
   }
 
-  capturePhoto(): void {
-    const video = this.preview.nativeElement;
-    if (!this.cameraReady || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
-        || !video.videoWidth || !video.videoHeight) return;
+  private validateFrame(result: FaceLandmarkerResult): string {
+    const faces = result.faceLandmarks;
+    if (faces.length === 0) return 'Position your face inside the oval.';
+    if (faces.length > 1) return 'Only one person can be in the camera frame.';
 
-    const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
-    const context = canvas.getContext('2d');
-    if (!context) {
-      this.error = 'Could not capture the photo.';
-      return;
+    let left = 1;
+    let top = 1;
+    let right = 0;
+    let bottom = 0;
+    let insideGuide = true;
+    for (const { x, y } of faces[0]) {
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+      insideGuide &&= ((x - 0.5) / 0.34) ** 2 + ((y - 0.5) / 0.45) ** 2 <= 1;
     }
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    this.photo = canvas.toDataURL('image/jpeg', 0.9);
-    this.message = '';
-    this.error = '';
-    this.stopCamera();
+    if ((right - left) * this.frame.width < 90) return 'Move closer to the camera.';
+    if (right - left < 0.18) return 'Move closer to the camera.';
+    if (right - left > 0.62) return 'Move a little farther from the camera.';
+    if (!insideGuide) return 'Keep your face inside the oval.';
+
+    const context = this.quality.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('Image quality check unavailable');
+    context.drawImage(this.frame, left * this.frame.width, top * this.frame.height,
+      (right - left) * this.frame.width, (bottom - top) * this.frame.height,
+      0, 0, this.quality.width, this.quality.height);
+    const qualityProblem = faceQuality(context.getImageData(0, 0, this.quality.width, this.quality.height));
+    if (qualityProblem) return qualityProblem;
+
+    return '';
   }
 
   submit(): void {
@@ -145,11 +262,27 @@ export class MarkUserAttendanceComponent implements OnDestroy {
   }
 
   stopCamera(): void {
-    window.clearTimeout(this.detectionTimer);
+    if (this.animationFrame !== undefined) cancelAnimationFrame(this.animationFrame);
+    this.animationFrame = undefined;
+    void this.presentation?.close();
+    this.presentation = undefined;
+    this.liveFrames = 0;
+    this.challenge = undefined;
+    this.challengeInstruction = '';
+    const detector = this.detector;
+    this.detector = undefined;
+    this.stream?.getVideoTracks().forEach(track => track.removeEventListener('ended', this.cameraEnded));
     this.stream?.getTracks().forEach(track => track.stop());
     this.stream = undefined;
-    this.preview.nativeElement.srcObject = null;
+    if (this.preview) this.preview.nativeElement.srcObject = null;
     this.cameraReady = false;
+    this.validSince = undefined;
+    this.lastFrameAt = undefined;
+    this.lastVideoTime = undefined;
+    this.feedback = '';
+    this.frame.width = 0;
+    this.frame.height = 0;
+    detector?.close();
   }
 
   ngOnDestroy(): void {
