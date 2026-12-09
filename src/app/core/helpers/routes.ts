@@ -1151,7 +1151,9 @@ export class routes {
   public static get schoolReceiptList(): string {
     return this.schoolManagement + '/school-receipt-list';
   }
-  public static get feeReport(): string { return this.schoolManagement + '/fee-report'; }
+  public static get feeReport(): string { 
+    return this.schoolManagement + '/fee-report'; 
+  }
   public static get feeDueReport(): string {
     return this.schoolManagement + '/fee-due-report';
   }
@@ -1175,6 +1177,12 @@ export class routes {
   }
   public static get gradeSubject(): string {
     return this.schoolManagement + '/grade-subject';
+  }
+   public static get classDiary(): string {
+    return this.schoolManagement + '/class-diary';
+  }
+   public static get chapterName(): string {
+    return this.schoolManagement + '/chapter-name';
   }
   public static get exam(): string {
     return this.schoolManagement + '/exam';

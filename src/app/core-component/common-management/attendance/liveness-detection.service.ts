@@ -22,7 +22,8 @@ export class LivenessDetectionService {
   private deadline: number;
   private readonly expires: number;
 
-  constructor(start: number, private readonly stepMs = 8000, private readonly maxRetries = 2) {
+  constructor(start: number, private readonly stepMs = 8000, private readonly maxRetries = 2,
+    private readonly maxFrameGapMs = 350) {
     const random = crypto.getRandomValues(new Uint32Array(5));
     this.steps = ['blink', 'smile', random[0] % 2 ? 'left' : 'right', random[1] % 2 ? 'up' : 'down'];
     for (let i = 3; i > 0; i--) {
@@ -31,6 +32,17 @@ export class LivenessDetectionService {
     }
     this.deadline = start + stepMs;
     this.expires = start + stepMs * (this.steps.length + maxRetries);
+  }
+
+  get enrollmentInstruction(): string {
+    const movement = { blink: 'close both eyes briefly', smile: 'smile', left: 'turn your head left',
+      right: 'turn your head right', up: 'lift your chin', down: 'lower your chin' }[this.steps[this.step]];
+    return `Movement ${this.step + 1} of ${this.steps.length}: Face forward, ${movement}, then face forward and relax.`;
+  }
+
+  interruptMovement(): void {
+    this.frames = 0;
+    this.phase = 'neutral';
   }
 
   get instruction(): string {
@@ -50,7 +62,7 @@ export class LivenessDetectionService {
       this.frames = 0;
       if (this.retries > this.maxRetries) return 'expired';
     }
-    if (now - this.last > 350 || !frame || Math.abs(frame.roll) > 12) {
+    if (now - this.last > this.maxFrameGapMs || !frame || Math.abs(frame.roll) > 12) {
       this.frames = 0;
       this.phase = 'neutral';
       this.step = 0;

@@ -17,6 +17,7 @@ import { faceQuality, headPose, matchesPose } from './enrollment-frame';
 export class EnrollUserAttendanceComponent implements OnDestroy {
   @ViewChild('preview', { static: true }) private preview!: ElementRef<HTMLVideoElement>;
 
+  readonly poseLabels = ['Front', 'Left', 'Right', 'Up', 'Down'];
   readonly angles = ['Look straight ahead', 'Turn slightly left', 'Turn slightly right',
     'Tilt your chin slightly up', 'Tilt your chin slightly down'];
   readonly loginId: string;
@@ -29,6 +30,10 @@ export class EnrollUserAttendanceComponent implements OnDestroy {
   feedback = '';
 
   challengeInstruction = '';
+  private movementsComplete = false;
+  private lastSingleFaceAt?: number;
+  private pendingFeedback = '';
+  private feedbackSince = 0;
   private challenge?: LivenessDetectionService;
   private stream?: MediaStream;
   private detector?: FaceLandmarker;
@@ -88,11 +93,11 @@ export class EnrollUserAttendanceComponent implements OnDestroy {
         detector.close();
         return;
       }
-      this.challenge = new LivenessDetectionService(performance.now());
-      this.challengeInstruction = this.challenge.instruction;
+
+      this.challengeInstruction = 'Center your face in the oval to begin.';
       this.detector = detector;
       this.cameraReady = true;
-      this.feedback = 'Position your face inside the oval.';
+      this.feedback = '';
       this.zone.runOutsideAngular(() => this.analyzeFrame(performance.now()));
     } catch {
       if (!this.destroyed && (this.stream || !this.error)) {
@@ -113,12 +118,13 @@ export class EnrollUserAttendanceComponent implements OnDestroy {
     const video = this.preview.nativeElement;
     if (!this.detector) return;
     try {
-      if (document.hidden || (this.lastFrameAt !== undefined && now - this.lastFrameAt > 250)) {
+      if (document.hidden || (this.lastFrameAt !== undefined && now - this.lastFrameAt > 450)) {
         this.validSince = undefined;
       }
       if (!document.hidden && video.readyState >= 2 && video.videoWidth
           && video.currentTime !== this.lastVideoTime
           && (this.lastFrameAt === undefined || now - this.lastFrameAt >= 80)) {
+        const lostTracking = this.lastFrameAt !== undefined && now - this.lastFrameAt > 1000;
         this.lastFrameAt = now;
         this.lastVideoTime = video.currentTime;
         const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
@@ -135,29 +141,44 @@ export class EnrollUserAttendanceComponent implements OnDestroy {
         const result = this.detector.detectForVideo(this.frame, now);
         let problem = this.validateFrame(result);
         const matrix = result.facialTransformationMatrixes[0]?.data;
-        if (this.challenge) {
+        // A lost or ambiguous subject must complete a new movement check.
+        const faces = result.faceLandmarks.length;
+        if (faces === 1) this.lastSingleFaceAt = now;
+        const faceLost = faces === 0 && now - (this.lastSingleFaceAt ?? now) > 600;
+        if (faces > 1 || faceLost || lostTracking) {
+          this.challenge = undefined;
+          this.movementsComplete = false;
+        }
+        if (!this.movementsComplete && !this.challenge && !problem && matrix) {
+          this.challenge = new LivenessDetectionService(now, 20000, 2, 1000);
+        }
+        if (!this.movementsComplete && this.challenge) {
           const categories = result.faceBlendshapes[0]?.categories ?? [];
           const score = (name: string) => categories.find(item => item.categoryName === name)?.score ?? NaN;
           const frame = !problem && matrix ? { ...headPose(matrix),
             blinkLeft: score('eyeBlinkLeft'), blinkRight: score('eyeBlinkRight'),
             smileLeft: score('mouthSmileLeft'), smileRight: score('mouthSmileRight') } : null;
-          const status = this.challenge.update(frame, now);
+          if (frame && Math.abs(frame.roll) > 12) problem = 'Keep your head upright.';
+          if (problem || !frame) this.challenge.interruptMovement();
+          const status = frame && !problem ? this.challenge.update(frame, now) : 'pending';
           if (status === 'expired') {
             this.zone.run(() => {
               this.stopCamera();
-              this.photos = [];
-              this.error = 'Movement check timed out. Start the camera to retry.';
+
+              this.error = 'The movement check expired. Start the camera again to continue.';
             });
             return;
           }
-          const instruction = status === 'passed' ? '' : this.challenge.instruction;
+          this.movementsComplete = status === 'passed';
+          const instruction = this.movementsComplete ? '' : this.challenge.enrollmentInstruction;
           if (this.challengeInstruction !== instruction) this.zone.run(() => { this.challengeInstruction = instruction; });
-          if (status !== 'passed') problem ||= 'Follow the movement instruction.';
+        } else if (!this.movementsComplete && this.challengeInstruction !== 'Center your face in the oval to begin.') {
+          this.zone.run(() => { this.challengeInstruction = 'Center your face in the oval to begin.'; });
         }
-        if (!problem && (!matrix || !matchesPose(headPose(matrix), this.targets[this.photos.length]))) {
+        if (this.movementsComplete && !problem && (!matrix || !matchesPose(headPose(matrix), this.targets[this.photos.length]))) {
           problem = 'Adjust your head to match the instruction above.';
         }
-        if (problem) {
+        if (problem || !this.movementsComplete) {
           this.validSince = undefined;
           this.setFeedback(problem);
         } else {
@@ -189,7 +210,14 @@ export class EnrollUserAttendanceComponent implements OnDestroy {
   };
 
   private setFeedback(feedback: string): void {
-    if (this.feedback !== feedback) this.zone.run(() => { this.feedback = feedback; });
+    const now = performance.now();
+    if (feedback !== this.pendingFeedback) {
+      this.pendingFeedback = feedback;
+      this.feedbackSince = now;
+    }
+    if (feedback !== this.feedback && now - this.feedbackSince >= 450) {
+      this.zone.run(() => { this.feedback = feedback; });
+    }
   }
 
   private validateFrame(result: FaceLandmarkerResult): string {
@@ -255,6 +283,8 @@ export class EnrollUserAttendanceComponent implements OnDestroy {
     if (this.animationFrame !== undefined) cancelAnimationFrame(this.animationFrame);
     this.animationFrame = undefined;
     this.challenge = undefined;
+    this.movementsComplete = false;
+    this.pendingFeedback = '';
     this.challengeInstruction = '';
     const detector = this.detector;
     this.detector = undefined;
@@ -266,6 +296,7 @@ export class EnrollUserAttendanceComponent implements OnDestroy {
     this.validSince = undefined;
     this.lastFrameAt = undefined;
     this.lastVideoTime = undefined;
+    this.lastSingleFaceAt = undefined;
     this.feedback = '';
     this.frame.width = 0;
     this.frame.height = 0;

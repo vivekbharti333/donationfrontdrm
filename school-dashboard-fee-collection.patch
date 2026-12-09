@@ -1,0 +1,12 @@
+diff --git a/src/main/java/com/school/helper/DashboardSchoolHelper.java b/src/main/java/com/school/helper/DashboardSchoolHelper.java
+--- a/src/main/java/com/school/helper/DashboardSchoolHelper.java
++++ b/src/main/java/com/school/helper/DashboardSchoolHelper.java
+@@ -79,7 +79,7 @@
+ 		Double collected = entityManager
+ 				.createQuery("SELECT SUM(r.netAmount) FROM FeeReceipt r WHERE r.superadminId = :owner "
+ 						+ "AND r.paymentDate >= :start AND r.paymentDate < :end "
+-						+ "AND r.status IN ('PAID', 'PARTIAL')", Double.class)
++						+ "AND COALESCE(UPPER(TRIM(r.status)), '') IN ('', 'PAID', 'PARTIAL')", Double.class)
+ 				.setParameter("owner", owner).setParameter("start", Date.valueOf(today.withDayOfMonth(1)))
+ 				.setParameter("end", Date.valueOf(today.withDayOfMonth(1).plusMonths(1))).getSingleResult();
+ 		result.setCurrentMonthFeeCollected(collected == null ? BigDecimal.ZERO.setScale(2)

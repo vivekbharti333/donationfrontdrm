@@ -142,7 +142,7 @@ export class SidebarService {
           menuValue: 'Attendance Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'check-square',
+          icon: 'user-check',
           subMenus: [
             {
               menuValue: 'Enroll Attendance',
@@ -412,7 +412,9 @@ export class SidebarService {
               permission: 'school-receipt-list',
             }, 
             {
-              menuValue: 'Monthly Fee Report', route: routes.feeReport, permission: 'generate-school-receipt'
+              menuValue: 'Monthly Fee Report',
+              route: routes.feeReport, 
+              permission: 'generate-school-receipt'
             },
             {
               menuValue: 'Fee Due Report',
@@ -451,13 +453,13 @@ export class SidebarService {
             },
             {
               menuValue: 'Class Diary', 
-              route: routes.schoolManagement + '/class-diary', 
+              route: routes.classDiary, 
               permission: 'class-diary',
             },
             {
               menuValue: 'Chapter Names', 
-              route: routes.schoolManagement + '/chapter-name', 
-              permission: 'fee-assignment',
+              route: routes.chapterName, 
+              permission: 'chapter-name',
             },
             {
               menuValue: 'Grade Subjects',
@@ -501,7 +503,7 @@ export class SidebarService {
           menuValue: 'Attendance Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'check-square',
+          icon: 'user-check',
           subMenus: [
             {
               menuValue: 'Mark Attendance',

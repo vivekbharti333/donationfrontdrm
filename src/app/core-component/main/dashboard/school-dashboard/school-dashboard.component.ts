@@ -75,6 +75,17 @@ interface QuickAction {
 })
 export class SchoolDashboardComponent implements OnInit, OnDestroy {
   summary: SchoolDashboardSummary | null = null;
+  readonly feePeriods = [
+    { label: 'Current month', field: 'currentMonthFeeCollected' },
+    { label: 'Today', field: 'todayFeeCollected' },
+    { label: 'Yesterday', field: 'yesterdayFeeCollected' },
+    { label: 'Last month', field: 'lastMonthFeeCollected' },
+  ] as const;
+  selectedFeePeriod = 0;
+
+  get selectedFeeAmount(): number | undefined {
+    return this.summary?.[this.feePeriods[this.selectedFeePeriod].field];
+  }
   loading = false;
   dashboardError = "";
   private dashboardRequest?: Subscription;

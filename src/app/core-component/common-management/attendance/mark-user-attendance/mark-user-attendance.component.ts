@@ -20,6 +20,8 @@ export class MarkUserAttendanceComponent implements OnDestroy {
   photo = '';
   private presentation?: PresentationCheck;
   private liveFrames = 0;
+  private pendingFeedback = '';
+  private feedbackSince = 0;
   cameraReady = false;
   opening = false;
   saving = false;
@@ -89,10 +91,9 @@ export class MarkUserAttendanceComponent implements OnDestroy {
         return;
       }
       this.presentation = presentation;
-      this.challenge = new LivenessDetectionService(performance.now());
-      this.challengeInstruction = this.challenge.instruction;
+      this.challengeInstruction = 'Center your face in the oval to begin.';
       this.cameraReady = true;
-      this.feedback = 'Position your face inside the oval.';
+      this.feedback = '';
       this.zone.runOutsideAngular(() => this.analyzeFrame(performance.now()));
     } catch {
       if (!this.destroyed && (this.stream || !this.error)) {
@@ -112,9 +113,9 @@ export class MarkUserAttendanceComponent implements OnDestroy {
   private readonly analyzeFrame = async (now: number): Promise<void> => {
     const video = this.preview.nativeElement;
     const presentation = this.presentation;
-    if (!this.detector || !presentation || !this.challenge) return;
+    if (!this.detector || !presentation) return;
     try {
-      if (document.hidden || (this.lastFrameAt !== undefined && now - this.lastFrameAt > 250)) {
+      if (document.hidden || (this.lastFrameAt !== undefined && now - this.lastFrameAt > 450)) {
         this.validSince = undefined;
       }
       if (!document.hidden && video.readyState >= 2 && video.videoWidth
@@ -142,7 +143,8 @@ export class MarkUserAttendanceComponent implements OnDestroy {
           const frame = !problem && matrix ? { ...headPose(matrix),
             blinkLeft: score('eyeBlinkLeft'), blinkRight: score('eyeBlinkRight'),
             smileLeft: score('mouthSmileLeft'), smileRight: score('mouthSmileRight') } : null;
-          const status = this.challenge.update(frame, now);
+          if (frame && !this.challenge) this.challenge = new LivenessDetectionService(now, 20000, 2, 1000);
+          const status = this.challenge?.update(frame, now) ?? 'pending';
           if (status === 'expired') {
             this.zone.run(() => {
               this.stopCamera();
@@ -151,9 +153,16 @@ export class MarkUserAttendanceComponent implements OnDestroy {
             });
             return;
           }
-          const instruction = status === 'passed' ? '' : this.challenge.instruction;
+          const instruction = status === 'passed' ? 'Look straight and hold still for your photo.'
+            : this.challenge?.enrollmentInstruction ?? 'Center your face in the oval to begin.';
           if (this.challengeInstruction !== instruction) this.zone.run(() => { this.challengeInstruction = instruction; });
-          if (status !== 'passed') problem ||= 'Follow the movement instruction.';
+          if (status !== 'passed') {
+            this.liveFrames = 0;
+            this.validSince = undefined;
+            this.setFeedback(problem);
+            this.animationFrame = requestAnimationFrame(this.analyzeFrame);
+            return;
+          }
         }
         if (!problem && (!matrix || !matchesPose(headPose(matrix), {yaw: 0, pitch: 0}))) {
           problem = 'Adjust your head to match the instruction above.';
@@ -200,7 +209,14 @@ export class MarkUserAttendanceComponent implements OnDestroy {
   };
 
   private setFeedback(feedback: string): void {
-    if (this.feedback !== feedback) this.zone.run(() => { this.feedback = feedback; });
+    const now = performance.now();
+    if (feedback !== this.pendingFeedback) {
+      this.pendingFeedback = feedback;
+      this.feedbackSince = now;
+    }
+    if (feedback !== this.feedback && now - this.feedbackSince >= 450) {
+      this.zone.run(() => { this.feedback = feedback; });
+    }
   }
 
   private validateFrame(result: FaceLandmarkerResult): string {
@@ -266,6 +282,7 @@ export class MarkUserAttendanceComponent implements OnDestroy {
     this.animationFrame = undefined;
     void this.presentation?.close();
     this.presentation = undefined;
+    this.pendingFeedback = '';
     this.liveFrames = 0;
     this.challenge = undefined;
     this.challengeInstruction = '';

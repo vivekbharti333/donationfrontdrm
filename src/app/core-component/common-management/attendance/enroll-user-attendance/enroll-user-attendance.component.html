@@ -1,36 +1,45 @@
-<section class="card enrollment">
+<section class="card camera-card enrollment">
   <div class="card-body">
-    <h1 class="h4">Enroll face for attendance</h1>
+    <h1 class="screen-title"><i class="fas fa-camera" aria-hidden="true"></i>Enroll face for attendance</h1>
     @if (!loginId) {
       <p role="alert">Sign in to enroll your face.</p>
     } @else {
-      <p>{{ photos.length }} of {{ angles.length }} photos captured</p>
+      @if (!cameraReady && !photos.length && !message) {
+        <p>Face the light and center your face in the oval. Follow the movement prompts, then hold each pose while the camera takes five photos.</p>
+      }
+      <label for="enrollment-progress">{{ photos.length }} of {{ angles.length }} photos captured</label>
+      <progress id="enrollment-progress" [value]="photos.length" [max]="angles.length"></progress>
     }
 
-    <div class="preview" [hidden]="!cameraReady">
+    <div class="preview" [hidden]="!cameraReady" [style.--camera-ratio]="preview.videoWidth / preview.videoHeight || 1">
       <video #preview muted playsinline aria-label="Camera preview"></video>
       <span class="guide" aria-hidden="true"></span>
     </div>
 
     @if (cameraReady && photos.length < angles.length) {
-      <p class="mt-3" aria-live="polite">
+      <div class="prompt">
+        <p class="instruction" aria-live="polite" aria-atomic="true">
         {{ challengeInstruction || angles[photos.length] }}
       </p>
-      <p role="status">{{ feedback }}</p>
+        <p class="feedback" role="status">{{ feedback }}</p>
+      </div>
       <button type="button" class="btn btn-outline-secondary" (click)="stopCamera()">Stop camera</button>
     }
 
-    @if (photos.length) {
+    @if (photos.length && !cameraReady) {
       <div class="photos my-3">
         @for (photo of photos; track $index) {
-          <img [src]="photo" [alt]="angles[$index]">
+          <figure>
+            <img [src]="photo" [alt]="angles[$index]">
+            <figcaption>{{ poseLabels[$index] }}</figcaption>
+          </figure>
         }
       </div>
     }
 
     @if (loginId && !cameraReady && photos.length < angles.length) {
       <button type="button" class="btn btn-primary" (click)="startCamera()" [disabled]="opening">
-        {{ opening ? 'Opening cameraΓÇª' : 'Start camera' }}
+        {{ opening ? 'Opening cameraΓÇª' : error ? 'Try again' : photos.length ? 'Resume enrollment' : 'Start camera' }}
       </button>
     }
 
@@ -38,10 +47,10 @@
       <button type="button" class="btn btn-primary" (click)="submit()" [disabled]="saving">
         {{ saving ? 'SavingΓÇª' : 'Save enrollment' }}
       </button>
-      <button type="button" class="btn btn-outline-secondary ms-2" (click)="retakePhotos()" [disabled]="saving">Retake photos</button>
+      <button type="button" class="btn btn-outline-secondary retake" (click)="retakePhotos()" [disabled]="saving">Retake photos</button>
     }
 
-    @if (message) { <p class="mt-3 mb-0" role="status">{{ message }}</p> }
-    @if (error) { <p class="mt-3 mb-0 text-danger" role="alert">{{ error }}</p> }
+    @if (message) { <p class="notice" role="status">{{ message }}</p> }
+    @if (error) { <p class="notice text-danger" role="alert">{{ error }}</p> }
   </div>
 </section>

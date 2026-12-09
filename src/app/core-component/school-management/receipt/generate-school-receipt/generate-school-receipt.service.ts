@@ -59,6 +59,7 @@ export class GenerateSchoolReceiptService {
       installmentName: receiptDetasils.installmentName,
       paymentMode: receiptDetasils.paymentMode,
       paymentDate: receiptDetasils.paymentDate,
+      status: receiptDetasils.status || 'PAID',
 
       // ===== Fee Details =====
       receiptDetails: receiptDetasils.receiptDetails,

@@ -157,11 +157,20 @@
     <div class="dash-card">
       <div class="card-head">
         <h4><i class="fa-solid fa-indian-rupee-sign"></i> Fee Collection</h4>
-        <span>Current month</span>
       </div>
       <div class="card-body fee-body">
-        <div class="fee-summary"><div><h3>{{ money(summary?.currentMonthFeeCollected) }}</h3><small>Collected in {{ summary?.collectionMonth || 'the current month' }}</small></div></div>
-        <div class="fee-summary"><div><h3>{{ money(summary?.feeDue) }}</h3><small>Total outstanding fee balance</small></div></div>
+        <div class="fee-periods" role="radiogroup" aria-label="Fee collection period">
+          <span class="fee-period-indicator" aria-hidden="true" [style.transform]="'translateX(' + selectedFeePeriod * 100 + '%)'"></span>
+          <label *ngFor="let period of feePeriods; let i = index">
+            <input type="radio" name="fee-collection-period" [checked]="selectedFeePeriod === i" (change)="selectedFeePeriod = i">
+            <span>{{ period.label }}</span>
+          </label>
+        </div>
+        <div class="fee-summary" aria-live="polite" aria-atomic="true">
+          <span class="fee-summary-label">{{ loading ? 'Loading fees…' : selectedFeeAmount == null ? 'Fee total unavailable' : 'Fees collected' }}</span>
+          <p class="fee-amount">{{ money(selectedFeeAmount) }}</p>
+          <span class="fee-summary-period">{{ feePeriods[selectedFeePeriod].label }}</span>
+        </div>
       </div>
     </div>
 

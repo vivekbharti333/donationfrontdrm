@@ -1,0 +1,52 @@
+diff --git a/src/main/java/com/school/helper/DashboardSchoolHelper.java b/src/main/java/com/school/helper/DashboardSchoolHelper.java
+index ebc55fe..99678c6 100644
+--- a/src/main/java/com/school/helper/DashboardSchoolHelper.java
++++ b/src/main/java/com/school/helper/DashboardSchoolHelper.java
+@@ -77,14 +77,11 @@ public class DashboardSchoolHelper {
+ 				.setParameter("owner", owner).setParameter("sessionName", sessionName).getSingleResult());
+ 		result.setTodayPresent(attendance(owner, today, "PRESENT"));
+ 		result.setTodayAbsent(attendance(owner, today, "ABSENT"));
+-		Double collected = entityManager
+-				.createQuery("SELECT SUM(r.netAmount) FROM FeeReceipt r WHERE r.superadminId = :owner "
+-						+ "AND r.paymentDate >= :start AND r.paymentDate < :end "
+-						+ "AND COALESCE(UPPER(TRIM(r.status)), '') IN ('', 'PAID', 'PARTIAL')", Double.class)
+-				.setParameter("owner", owner).setParameter("start", Date.valueOf(today.withDayOfMonth(1)))
+-				.setParameter("end", Date.valueOf(today.withDayOfMonth(1).plusMonths(1))).getSingleResult();
+-		result.setCurrentMonthFeeCollected(collected == null ? BigDecimal.ZERO.setScale(2)
+-				: BigDecimal.valueOf(collected).setScale(2, RoundingMode.HALF_UP));
++		LocalDate monthStart = today.withDayOfMonth(1);
++		result.setCurrentMonthFeeCollected(collected(owner, monthStart, monthStart.plusMonths(1)));
++		result.setTodayFeeCollected(collected(owner, today, today.plusDays(1)));
++		result.setYesterdayFeeCollected(collected(owner, today.minusDays(1), today));
++		result.setLastMonthFeeCollected(collected(owner, monthStart.minusMonths(1), monthStart));
+ 		BigDecimal due = entityManager.createQuery(
+ 				"SELECT SUM(f.balanceAmount) FROM StudentFee f, StudentAcademic sa, StudentDetails sd "
+ 				+ "WHERE f.superadminId = :owner AND f.studentAcademic = sa "
+@@ -109,4 +106,14 @@ public class DashboardSchoolHelper {
+ 				.setParameter("owner", owner).setParameter("day", Date.valueOf(today)).setParameter("status", status)
+ 				.getSingleResult();
+ 	}
++
++	private BigDecimal collected(String owner, LocalDate start, LocalDate endExclusive) {
++		Double collected = entityManager
++				.createQuery("SELECT SUM(r.netAmount) FROM FeeReceipt r WHERE r.superadminId = :owner "
++						+ "AND r.paymentDate >= :start AND r.paymentDate < :end "
++						+ "AND COALESCE(UPPER(TRIM(r.status)), '') IN ('', 'PAID', 'PARTIAL')", Double.class)
++				.setParameter("owner", owner).setParameter("start", Date.valueOf(start))
++				.setParameter("end", Date.valueOf(endExclusive)).getSingleResult();
++		return BigDecimal.valueOf(collected == null ? 0D : collected).setScale(2, RoundingMode.HALF_UP);
++	}
+ }
+diff --git a/src/main/java/com/school/object/response/DashboardSchoolResponse.java b/src/main/java/com/school/object/response/DashboardSchoolResponse.java
+index 0c0e162..3c27498 100644
+--- a/src/main/java/com/school/object/response/DashboardSchoolResponse.java
++++ b/src/main/java/com/school/object/response/DashboardSchoolResponse.java
+@@ -11,5 +11,8 @@ public class DashboardSchoolResponse {
+     private long todayPresent;
+     private long todayAbsent;
+     private BigDecimal currentMonthFeeCollected = BigDecimal.ZERO;
++    private BigDecimal todayFeeCollected;
++    private BigDecimal yesterdayFeeCollected;
++    private BigDecimal lastMonthFeeCollected;
+     private BigDecimal feeDue = BigDecimal.ZERO;
+ }
