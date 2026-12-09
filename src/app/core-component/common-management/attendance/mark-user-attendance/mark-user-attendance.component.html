@@ -2,7 +2,7 @@
   <div class="card-body">
     <h1 class="screen-title"><i class="fas fa-user-check" aria-hidden="true"></i>Mark attendance</h1>
     @if (!cameraReady && !photo && !message && !error) {
-      <p>Center your face in the oval and follow the movement prompts. Your photo is taken automatically. Review it before marking attendance.</p>
+      <p>Follow one movement prompt, then look straight for your attendance photo.</p>
     }
     <div class="preview" [hidden]="!cameraReady" [style.--camera-ratio]="preview.videoWidth / preview.videoHeight || 1">
       <video #preview muted playsinline aria-label="Camera preview"></video>
@@ -11,7 +11,7 @@
 
     @if (cameraReady) {
       <div class="prompt">
-        <p class="instruction" aria-live="polite" aria-atomic="true">{{ challengeInstruction || 'Look straight ahead and keep your face inside the oval.' }}</p>
+        <p class="instruction" aria-live="polite" aria-atomic="true">{{ instruction || 'Center your face inside the oval.' }}</p>
         <p class="feedback" role="status">{{ feedback }}</p>
       </div>
       <button type="button" class="btn btn-outline-secondary" (click)="stopCamera()">Stop camera</button>

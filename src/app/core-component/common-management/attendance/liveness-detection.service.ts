@@ -23,13 +23,14 @@ export class LivenessDetectionService {
   private readonly expires: number;
 
   constructor(start: number, private readonly stepMs = 8000, private readonly maxRetries = 2,
-    private readonly maxFrameGapMs = 350) {
+    private readonly maxFrameGapMs = 350, movementCount: 1 | 4 = 4) {
     const random = crypto.getRandomValues(new Uint32Array(5));
     this.steps = ['blink', 'smile', random[0] % 2 ? 'left' : 'right', random[1] % 2 ? 'up' : 'down'];
     for (let i = 3; i > 0; i--) {
       const j = random[i + 1] % (i + 1);
       [this.steps[i], this.steps[j]] = [this.steps[j], this.steps[i]];
     }
+    this.steps.length = movementCount;
     this.deadline = start + stepMs;
     this.expires = start + stepMs * (this.steps.length + maxRetries);
   }

@@ -15,7 +15,7 @@ const routes: Routes = [
   { path: 'uses-limit', component: UsesLimitComponent }
 ];
 
-@NgModule({
+@NgModule({ 
   imports: [RouterModule.forChild(routes)],
   exports: [RouterModule],
 })
