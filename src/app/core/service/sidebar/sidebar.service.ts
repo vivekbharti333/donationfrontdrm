@@ -135,6 +135,11 @@ export class SidebarService {
               menuValue: 'Roles & Permissions',
               route: routes.rolesPermission,
               permission: 'roles-permission',
+            },  
+            {
+              menuValue: 'User Limits',
+              route: routes.usesLimit,
+              permission: 'uses-limit',
             },
           ],
         },

@@ -174,7 +174,7 @@
                     </div>
                     <div class="col-sm-4 form-group">
                         <label class="form-label">
-                            {{ isSuperadmin && (loginUser?.service === 'DONATION' || loginUser?.service === 'SCHOOL')
+                            {{ loginUser?.service === 'DONATION' || loginUser?.service === 'SCHOOL'
                                 ? 'Registration Number' : 'GST Number' }}
                             <span class="text-danger">*</span>
                         </label>
