@@ -945,6 +945,15 @@ export class routes {
   public static get markUserAttendance(): string {
     return this.commonManagement + '/mark-user-attendance';
   }
+  public static get userAttendenceLogs(): string {
+    return this.commonManagement + '/user-attendence-logs';
+  }
+  public static get attendenceLocation(): string {
+    return this.commonManagement + '/attendence-location';
+  }
+  public static get userAttendenceLocation(): string {
+    return this.commonManagement + '/user-attendence-location';
+  }
   public static get usesLimit(): string {
     return this.commonManagement + '/uses-limit';
   }
@@ -1202,13 +1211,13 @@ export class routes {
   public static get admitCard(): string {
     return this.schoolManagement + '/admit-card';
   }
-  public static get attendanceList(): string {
-    return this.schoolManagement + '/attendance-list';
-  }
-  public static get attendanceMark(): string {
+  public static get studentAttendanceMark(): string {
     return this.schoolManagement + '/attendance-mark';
   }
-  public static get attendanceReport(): string {
+  public static get studentAttendanceList(): string {
+    return this.schoolManagement + '/attendance-list';
+  }
+  public static get studentAttendanceReport(): string {
     return this.schoolManagement + '/attendance-report';
   }
 

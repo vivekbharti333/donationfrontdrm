@@ -58,15 +58,11 @@ export class SidebarOneComponent implements OnInit {
     }
   }
 
-  expandSubMenus(menu: MenuItem): void {
+  expandSubMenus(menu: SubMenu): void {
     sessionStorage.setItem('menuValue', menu.menuValue);
     this.side_bar_data.forEach((mainMenus: MenuItem) => {
       mainMenus.menu.forEach((resMenu: SubMenu) => {
-        if (resMenu.menuValue === menu.menuValue) {
-          menu.showSubRoute = !menu.showSubRoute;
-        } else {
-          resMenu.showSubRoute = false;
-        }
+        resMenu.showSubRoute = resMenu === menu && !resMenu.showSubRoute;
       });
     });
   }

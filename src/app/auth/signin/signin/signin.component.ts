@@ -64,7 +64,7 @@ export class SigninComponent {
               localStorage.clear();
               localStorage.setItem('authorized', 'true');
               const permission = permissionsWithDashboardFallback(
-                parsePermissions(response['payload']['permissions']),
+                parsePermissions(response['payload']['permissions'], this.serviceName(response['payload']['service'])),
                 response['payload']['roleType']
               );
               localStorage.setItem('menuPermission', JSON.stringify(permission));

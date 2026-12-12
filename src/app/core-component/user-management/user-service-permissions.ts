@@ -1,38 +1,65 @@
-const schoolPermissions = [
-  { value: 'school-dashboard', name: 'School Dashboard' },
-  { value: 'create-user', name: 'Create User' },
-  { value: 'user-list', name: 'User List' },
-  { value: 'add-student', name: 'Add Student' },
-  { value: 'student-list', name: 'Student List' },
-  { value: 'generate-school-receipt', name: 'Generate School Receipt' },
-  { value: 'school-receipt-list', name: 'School Receipt List' },
-  { value: 'student-academic', name: 'Student Academic' },
-  { value: 'fee-type', name: 'Fee Type' },
-  { value: 'fee-structure', name: 'Fee Structure' },
-  { value: 'fee-assignment', name: 'Fee Assignment' },
-  { value: 'attendance-mark', name: 'Mark Attendance' },
-  { value: 'attendance-list', name: 'Attendance List' },
-  { value: 'attendance-report', name: 'Attendance Report' },
-  { value: 'grade', name: 'Grade' },
+import { userAttendance } from '../common-management/attendance/attendance-permissions';
+
+const schoolBasePermissions = [
+  { value: 'school-dashboard', name: 'School Dashboard', group: 'Dashboard & Users' },
+  { value: 'create-user', name: 'Create User', group: 'Dashboard & Users' },
+  { value: 'user-list', name: 'User List', group: 'Dashboard & Users' },
+  { value: 'add-student', name: 'Add Student', group: 'Dashboard & Users' },
+  { value: 'student-list', name: 'Student List', group: 'Dashboard & Users' },
+  { value: 'generate-school-receipt', name: 'Generate School Receipt', group: 'School Management' },
+  { value: 'school-receipt-list', name: 'School Receipt List', group: 'School Management' },
+  { value: 'student-academic', name: 'Student Academic', group: 'School Management' },
+  { value: 'fee-type', name: 'Fee Type', group: 'School Management' },
+  { value: 'fee-structure', name: 'Fee Structure', group: 'School Management' },
+  { value: 'fee-assignment', name: 'Fee Assignment', group: 'School Management' },
+  { value: 'grade', name: 'Grade', group: 'School Management' },
 ];
+
+const studentAttendancePermissions = [
+  { value: 'student-mark-attendence', name: 'Mark Attendance', group: 'Student Attendance' },
+  { value: 'student-attendence-list', name: 'Attendance List', group: 'Student Attendance' },
+  { value: 'student-attendence-report', name: 'Attendance Reports', group: 'Student Attendance' },
+];
+
+const schoolPermissions = [...schoolBasePermissions, ...studentAttendancePermissions];
 
 const donationPermissions = [
-  { value: 'donation-dashboard', name: 'Donation Dashboard' },
-  { value: 'create-user', name: 'Create User' },
-  { value: 'user-list', name: 'User List' },
-  { value: 'add-donation', name: 'Add Donation' },
-  { value: 'all-donation-list', name: 'Donation List' },
-  { value: 'pay-mode-report', name: 'Donation Report' },
-  { value: 'fundrising-officer-report', name: 'Fundraising Officer Report' },
-  { value: 'program', name: 'Donation Program' },
+  { value: 'donation-dashboard', name: 'Donation Dashboard', group: 'Dashboard & Users' },
+  { value: 'create-user', name: 'Create User', group: 'Dashboard & Users' },
+  { value: 'user-list', name: 'User List', group: 'Dashboard & Users' },
+  { value: 'add-donation', name: 'Generate Donation Receipt', group: 'Donation Receipt & Reports' },
+  { value: 'all-donation-list', name: 'Donation Receipt List', group: 'Donation Receipt & Reports' },
+  { value: 'pay-mode-report', name: 'Donation Report', group: 'Donation Receipt & Reports' },
+  { value: 'fundrising-officer-report', name: 'Fundraising Officer Report', group: 'Donation Receipt & Reports' },
+  { value: 'program', name: 'Donation Program', group: 'Donation Program' },
 ];
 
-export function userPermissionsForService(service: unknown) {
+const campaignPermissions = [
+  { value: 'campaign-dashboard', name: 'Campaign Dashboard', group: 'Campaign Management' },
+  { value: 'campaign-details', name: 'Campaign Details, Audience & Contacts', group: 'Campaign Management' },
+  { value: 'send-campaign', name: 'Send Campaign', group: 'Campaign Management' },
+  { value: 'campaign-report', name: 'Campaign Report & Recipients', group: 'Campaign Management' },
+];
+
+const userAttendanceOptions = Object.values(userAttendance).map(option => ({
+  ...option, group: 'User Attendance',
+}));
+
+const mainAdminSchoolPermissions = [
+  ...schoolBasePermissions,
+  ...userAttendanceOptions,
+  ...studentAttendancePermissions,
+];
+const mainAdminDonationPermissions = [...donationPermissions, ...userAttendanceOptions];
+
+export function userPermissionsForService(service: unknown, isMainAdmin = false) {
   switch (String(service ?? '').trim().toUpperCase()) {
     case 'SCHOOL':
-      return schoolPermissions;
+      return isMainAdmin ? mainAdminSchoolPermissions : schoolPermissions;
     case 'DONATION':
-      return donationPermissions;
+      return isMainAdmin ? mainAdminDonationPermissions : donationPermissions;
+    case 'CAMPAIGN':
+      return campaignPermissions;
     default:
       return [];
   }

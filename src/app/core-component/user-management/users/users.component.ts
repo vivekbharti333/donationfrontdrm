@@ -1,3 +1,5 @@
+import { userRolesForService } from '../user-roles';
+import { addressFields, personalFields } from '../user-form-fields';
 import { userPermissionsForService } from '../user-service-permissions';
 import { Component, importProvidersFrom, TemplateRef } from '@angular/core';
 import { Sort } from '@angular/material/sort';
@@ -50,6 +52,8 @@ export class UsersComponent {
   public isAdmin: boolean = false;
   public isTeamLeader: boolean = false;
   public isDonationExecutive: boolean = false;
+  readonly personalFields = personalFields;
+  readonly addressFields = addressFields;
   public editUserForm!: FormGroup;
   public teamLeaderForm!: FormGroup;
 
@@ -63,7 +67,8 @@ export class UsersComponent {
   public teamLeaderList: any;
   // public addressList: any;
 
-  public userRoleList!: any;
+  public userRoleList: ReturnType<typeof userRolesForService> = [];
+  public currentRoleOutsideList = '';
   public userPhoto: any;
   public editUserSuperadminId = '';
   public addressesUnavailable = false;
@@ -125,7 +130,6 @@ export class UsersComponent {
     });
     this.getUserDetails();
     this.checkRoleType();
-    this.getUserRoleType();
     this.getTeamleaderList();
   }
 
@@ -142,37 +146,11 @@ export class UsersComponent {
     { value: '3', name: 'OTHER' },
   ];
 
-  getUserRoleType(){
-    if( this.cookieService.get('roleType') === Constant.mainAdmin){
-      this.userRoleList = [{value: Constant.superAdmin, name: 'Superadmin'}, {value: Constant.admin, name: 'Admin'}, {value:Constant.teamLeader, name: 'Team Leader'}, { value: Constant.fundraisingOfficer, name: 'Fundrising Officer'}];
-
-    }else if( this.cookieService.get('roleType') === Constant.superAdmin){
-      this.userRoleList = [{value: Constant.admin, name: 'Admin'}, {value:Constant.teamLeader, name: 'Team Leader'}, { value: Constant.fundraisingOfficer, name: 'Fundrising Officer'}, { value: Constant.donorExecutive, name: 'Donation Executive'}];
-
-    }else if( this.cookieService.get('roleType') === Constant.admin){
-      this.userRoleList = [{value: Constant.teamLeader, name: 'Team Leader'}, { value: Constant.fundraisingOfficer, name: 'Fundrising Officer'}];
-    }else if( this.cookieService.get('roleType') === Constant.teamLeader){
-      this.userRoleList = [{ value: Constant.fundraisingOfficer, name: 'Fundrising Officer'}];
-    }
-  }
 
   private retainedPermissions: string[] = [];
 
   get permissionsList() {
-    return userPermissionsForService(this.editUserForm?.get('service')?.value);
-  }
-
-  get allPermissionsSelected(): boolean {
-    const selected: string[] = this.editUserForm.get('permissions')?.value || [];
-    return this.permissionsList.length > 0
-      && this.permissionsList.every(permission => selected.includes(permission.value));
-  }
-
-  toggleAllPermissions(checked: boolean): void {
-    const control = this.editUserForm.get('permissions');
-    control?.setValue(checked ? this.permissionsList.map(permission => permission.value) : []);
-    control?.markAsDirty();
-    control?.markAsTouched();
+    return userPermissionsForService(this.editUserForm?.get('service')?.value, this.isMainAdmin);
   }
 
 
@@ -224,7 +202,7 @@ export class UsersComponent {
       alternateMobile: ['', [Validators.required, Validators.pattern('^[0-9]*$')]],
       emailId: ['', Validators.email],
       dob: [''],
-      permissions: [''],
+      permissions: [[], Validators.required],
       userPicture:[''],
       createdBy: [''],
       addressList: this.fb.array([
@@ -318,8 +296,11 @@ export class UsersComponent {
 
       const formattedDob = this.formatValidityDateForInput(user['dob']);
       const service = user.service || this.loginUser?.service || '';
-      const savedPermissions = parsePermissions(user.permissions);
-      const availablePermissions = new Set(userPermissionsForService(service).map(option => option.value));
+      this.userRoleList = userRolesForService(service, this.loginUser?.roleType || this.cookieService.get('roleType'));
+      this.currentRoleOutsideList = this.userRoleList.some(role => role.value === user.roleType)
+        ? '' : user.roleType || '';
+      const savedPermissions = parsePermissions(user.permissions, service);
+      const availablePermissions = new Set(userPermissionsForService(service, this.isMainAdmin).map(option => option.value));
       this.retainedPermissions = savedPermissions.filter(permission => !availablePermissions.has(permission));
   
       this.editUserForm.patchValue({
@@ -337,6 +318,8 @@ export class UsersComponent {
         permissions: savedPermissions.filter(permission => availablePermissions.has(permission))
       });
   
+      this.editUserForm.markAsPristine();
+      this.editUserForm.markAsUntouched();
       this.userPhoto = this.userImageUrl(user);
   
       this.userUpdateDialog = this.dialog.open(templateRef, {
@@ -782,7 +765,8 @@ export class UsersComponent {
     if (this.isUpdatingUser) return;
     if (this.editUserForm.invalid) {
       this.editUserForm.markAllAsTouched();
-      this.messageService.add({ severity: 'error', summary: 'Check user details', detail: 'Check the required names, mobile numbers and role. If you entered an email address, check its format.' });
+      this.messageService.add({ severity: 'error', summary: 'Check user details',
+        detail: this.editUserForm.get('permissions')?.invalid ? 'Select at least one permission.' : 'Correct the highlighted fields before saving.' });
       return;
     }
     this.isUpdatingUser = true;

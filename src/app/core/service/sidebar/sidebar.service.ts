@@ -1,4 +1,5 @@
 import { parsePermissions, hasMenuPermission } from '../../helpers/dashboard-permissions';
+import { userAttendance } from '../../../core-component/common-management/attendance/attendance-permissions';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { routes } from '../../core.index';
@@ -152,12 +153,27 @@ export class SidebarService {
             {
               menuValue: 'Enroll Attendance',
               route: routes.enrollUserAttendance,
-              permission: 'enroll-attendance',
+              permission: userAttendance.enroll.value,
             },
             {
               menuValue: 'Mark Attendance',
               route: routes.markUserAttendance,
-              permission: 'attendance-mark',
+              permission: userAttendance.mark.value,
+            },
+            {
+              menuValue: 'Attendance Logs',
+              route: routes.userAttendenceLogs,
+              permission: userAttendance.mark.value,
+            },
+            {
+              menuValue: 'Attendance Location',
+              route: routes.attendenceLocation,
+              permission: userAttendance.location.value,
+            },
+            {
+              menuValue: 'User Attendance Location',
+              route: routes.userAttendenceLocation,
+              permission: userAttendance.location.value,
             },
           ],
         },
@@ -235,7 +251,7 @@ export class SidebarService {
           menuValue: 'Program Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'gift',
+          icon: 'layers',
           // base1: 'usermang',
           subMenus: [
             {
@@ -293,7 +309,7 @@ export class SidebarService {
           menuValue: 'Whats App Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'whatsapp',
+          icon: 'fab fa-whatsapp',
           // base1: 'usermang',
           subMenus: [
             {
@@ -323,7 +339,7 @@ export class SidebarService {
           menuValue: 'Campaign Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'radio',
+          icon: 'send',
           subMenus: [
             {
               menuValue: 'Audience',
@@ -363,7 +379,7 @@ export class SidebarService {
           menuValue: 'Student Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'user-check',
+          icon: 'fas fa-graduation-cap',
           // base1: 'usermang',
           subMenus: [
             {
@@ -378,7 +394,29 @@ export class SidebarService {
             }, 
           ],
         },
-
+        {
+          menuValue: 'Student Attendance',
+          hasSubRoute: true,
+          showSubRoute: false,
+          icon: 'check-square',
+          subMenus: [
+            {
+              menuValue: 'Mark Attendance',
+              route: routes.studentAttendanceMark,
+              permission: 'student-mark-attendence',
+            },
+            {
+              menuValue: 'Attendance List',
+              route: routes.studentAttendanceList,
+              permission: 'student-attendence-list',
+            },
+            {
+              menuValue: 'Attendance Reports',
+              route: routes.studentAttendanceReport,
+              permission: 'student-attendence-report',
+            },
+          ],
+        },
         {
           menuValue: 'Academic Management',
           hasSubRoute: true,
@@ -403,7 +441,7 @@ export class SidebarService {
           menuValue: 'Fee Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'indian-rupee-sign',
+          icon: 'fas fa-indian-rupee-sign',
           // base1: 'usermang',
           subMenus: [    
             {
@@ -448,7 +486,7 @@ export class SidebarService {
           menuValue: 'Examination Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'file-text',
+          icon: 'clipboard',
           subMenus: [
             {
               menuValue: 'Subjects',
@@ -505,34 +543,10 @@ export class SidebarService {
         },
 
         {
-          menuValue: 'Attendance Management',
-          hasSubRoute: true,
-          showSubRoute: false,
-          icon: 'user-check',
-          subMenus: [
-            {
-              menuValue: 'Mark Attendance',
-              route: routes.attendanceMark,
-              permission: 'attendance-mark',
-            },
-            {
-              menuValue: 'Attendance List',
-              route: routes.attendanceList,
-              permission: 'attendance-list',
-            },
-            {
-              menuValue: 'Attendance Report',
-              route: routes.attendanceReport,
-              permission: 'attendance-report',
-            },
-          ],
-        },
-
-        {
           menuValue: 'Invoice Management',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'file',
+          icon: 'file-text',
           // base1: 'usermang',
           subMenus: [
             {
@@ -750,7 +764,7 @@ export class SidebarService {
          menuValue: 'Financial Settings',
           hasSubRoute: true,
           showSubRoute: false,
-          icon: 'briefcase',
+          icon: 'sliders',
           base1: 'dashboard',
           subMenus: [
            {

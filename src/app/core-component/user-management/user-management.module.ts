@@ -13,6 +13,7 @@ import { MatOptionModule } from '@angular/material/core';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { CreateUserComponent } from './create-user/create-user.component';
+import { PermissionPickerComponent } from './permission-picker.component';
 import { MessageService } from 'primeng/api';
 
 @NgModule({
@@ -25,6 +26,7 @@ import { MessageService } from 'primeng/api';
     CreateUserComponent,
   ],
   imports: [
+    PermissionPickerComponent,
     CommonModule,
     UserManagementRoutingModule,
     sharedModule,

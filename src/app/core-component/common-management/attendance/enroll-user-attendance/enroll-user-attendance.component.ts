@@ -1,12 +1,21 @@
-import { Component, DestroyRef, ElementRef, NgZone, OnDestroy, ViewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { FaceLandmarker, FaceLandmarkerResult } from '../face-detection.service';
 import { CookieService } from 'ngx-cookie-service';
-import { finalize } from 'rxjs';
+import { finalize, Subscription, timeout } from 'rxjs';
+import { UserManagementService } from '../../../user-management/user-management.service';
+import { Constant } from 'src/app/core/constant/constants';
 import { LivenessDetectionService } from '../liveness-detection.service';
 import { FaceDetectionService } from '../face-detection.service';
 import { AttendanceService } from '../attendance.service';
 import { faceQuality, headPose, matchesPose } from './enrollment-frame';
+
+interface EnrollmentUser {
+  loginId: string;
+  firstName?: string;
+  lastName?: string;
+  superadminId?: string;
+}
 
 @Component({
   selector: 'app-enroll-user-attendance',
@@ -14,18 +23,25 @@ import { faceQuality, headPose, matchesPose } from './enrollment-frame';
   templateUrl: './enroll-user-attendance.component.html',
   styleUrl: './enroll-user-attendance.component.scss',
 })
-export class EnrollUserAttendanceComponent implements OnDestroy {
+export class EnrollUserAttendanceComponent implements OnInit, OnDestroy {
   @ViewChild('preview', { static: true }) private preview!: ElementRef<HTMLVideoElement>;
 
   readonly poseLabels = ['Front', 'Left', 'Right', 'Up', 'Down'];
   readonly angles = ['Look straight ahead', 'Turn slightly left', 'Turn slightly right',
     'Tilt your chin slightly up', 'Tilt your chin slightly down'];
-  readonly loginId: string;
+  readonly currentUser: EnrollmentUser;
+  readonly canSelectUser: boolean;
+  loginId: string;
+  users: EnrollmentUser[] = [];
+  userListState: 'loading' | 'ready' | 'failed' = 'ready';
+  private statusRequest?: Subscription;
   photos: string[] = [];
   cameraReady = false;
   opening = false;
   saving = false;
   message = '';
+  enrolled = false;
+  statusCheck: 'loading' | 'failed' | 'ready' = 'loading';
   error = '';
   feedback = '';
 
@@ -56,19 +72,101 @@ export class EnrollUserAttendanceComponent implements OnDestroy {
   constructor(
     cookies: CookieService,
     private readonly attendance: AttendanceService,
+    private readonly userManagement: UserManagementService,
     private readonly destroyRef: DestroyRef,
     private readonly zone: NgZone,
     private readonly detection: FaceDetectionService,
   ) {
     this.loginId = cookies.get('loginId').trim();
+    this.currentUser = {
+      loginId: this.loginId,
+      firstName: cookies.get('firstName'),
+      lastName: cookies.get('lastName'),
+      superadminId: cookies.get('superadminId'),
+    };
+    this.users = [this.currentUser];
+    this.canSelectUser = cookies.get('roleType') === Constant.superAdmin;
     this.quality.width = 96;
     this.quality.height = 96;
+  }
+
+  ngOnInit(): void {
+    if (!this.loginId) return;
+    if (this.canSelectUser) this.loadUsers();
+    this.checkEnrollment();
+  }
+
+  loadUsers(): void {
+    this.userListState = 'loading';
+    this.userManagement.getUserDetailsList().pipe(
+      timeout(15000),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: response => {
+        if (Number(response?.responseCode) === 204) {
+          this.userListState = 'ready';
+          return;
+        }
+        if (Number(response?.responseCode) !== 200 || !Array.isArray(response.listPayload)) {
+          this.userListState = 'failed';
+          return;
+        }
+        const users = new Map([[this.currentUser.loginId, this.currentUser]]);
+        for (const user of response.listPayload as EnrollmentUser[]) {
+          if (!user?.loginId || (user.superadminId && user.superadminId !== this.currentUser.superadminId)) continue;
+          const { loginId, firstName, lastName } = user;
+          users.set(loginId, { loginId, firstName, lastName });
+        }
+        this.users = [...users.values()];
+        this.userListState = 'ready';
+      },
+      error: () => { this.userListState = 'failed'; },
+    });
+  }
+
+  selectUser(loginId: string): void {
+    if (!this.canSelectUser || this.saving || this.opening || this.cameraReady ||
+        loginId === this.loginId || !this.users.some(user => user.loginId === loginId)) return;
+    this.loginId = loginId;
+    this.photos = [];
+    this.message = '';
+    this.error = '';
+    this.enrolled = false;
+    this.checkEnrollment();
+  }
+
+  checkEnrollment(): void {
+    this.statusCheck = 'loading';
+    this.statusRequest?.unsubscribe();
+    this.statusRequest = this.attendance.getEnrollmentStatus(this.loginId).pipe(
+      timeout(15000),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: response => {
+        const result = response?.payload;
+        if (response?.responseCode !== 200) {
+          this.statusCheck = 'failed';
+          return;
+        }
+        if (typeof result === 'boolean') {
+          this.enrolled = result;
+        } else if (result?.respCode === 200 && (result.status === 'ENROLLED' || result.status === 'NOT_ENROLLED')) {
+          this.enrolled = result.status === 'ENROLLED';
+        } else {
+          this.statusCheck = 'failed';
+          return;
+        }
+        this.statusCheck = 'ready';
+      },
+      error: () => { this.statusCheck = 'failed'; },
+    });
   }
 
   async startCamera(): Promise<void> {
     if (this.opening || this.stream || this.saving || !this.loginId || this.photos.length >= this.angles.length) return;
     this.error = '';
     this.message = '';
+    this.enrolled = false;
     this.opening = true;
     let failure = 'Could not open the camera. Allow camera access and use HTTPS or localhost.';
     try {
@@ -273,7 +371,7 @@ export class EnrollUserAttendanceComponent implements OnDestroy {
           return;
         }
         this.photos = [];
-        this.message = response.payload.respMesg || 'Face enrollment saved.';
+        this.enrolled = true;
       },
       error: () => { this.error = 'Could not submit enrollment. Please try again.'; },
     });

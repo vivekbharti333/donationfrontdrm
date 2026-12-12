@@ -1,0 +1,52 @@
+<button type="button" #trigger cdkOverlayOrigin #origin="cdkOverlayOrigin" class="picker-trigger"
+  aria-haspopup="dialog" [attr.aria-expanded]="open" [disabled]="!keys.length || control?.disabled"
+  [attr.aria-invalid]="!!(control?.invalid && control?.touched)" (click)="open = true">
+  <span>{{ !keys.length ? 'Select a service first' : selected.length ? selected.length + ' of ' + keys.length + ' permissions selected' : 'Select permissions' }}</span>
+  <i class="fas fa-chevron-down" aria-hidden="true"></i>
+</button>
+@if (keys.length && control?.touched && control?.hasError('required')) {
+  <small class="permission-notice" role="alert">Select at least one permission.</small>
+}
+
+<ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="open"
+  [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayViewportMargin]="10"
+  [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  (backdropClick)="close()" (detach)="open = false">
+  <section class="picker" role="dialog" aria-label="Select permissions" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+    (keydown.escape)="$event.stopPropagation(); close()">
+    <div class="search">
+      <i class="fas fa-search" aria-hidden="true"></i>
+      <input #search cdkFocusInitial type="search" aria-label="Search permissions" placeholder="Search permissions..."
+        autocomplete="off" (input)="filter(search.value); list.scrollTop = 0" (keydown.enter)="$event.preventDefault()">
+    </div>
+    <div class="options" #list>
+      @for (group of groups; track group.name) {
+        <button type="button" class="heading" [attr.aria-expanded]="!collapsed.has(group.name)"
+          (click)="toggleGroup(group.name)">
+          <i class="fas {{group.icon}}" aria-hidden="true"></i>
+          {{ group.name }}
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </button>
+        @if (!collapsed.has(group.name)) {
+          @for (option of group.options; track option.value) {
+            <label class="choice">
+              <input #box type="checkbox" [checked]="selected.includes(option.value)" (change)="toggle(option.value, box.checked)">
+              {{ option.name }}
+            </label>
+          }
+        }
+      } @empty {
+        <p role="status">No matching permissions</p>
+      }
+    </div>
+    <div class="actions">
+      <span aria-live="polite"><i class="fas fa-info-circle" aria-hidden="true"></i>
+        {{ selected.length ? selected.length + ' of ' + keys.length + ' selected' : 'Select one or more permissions' }}
+      </span>
+      @if (!query && selected.length < keys.length) {
+        <button type="button" (click)="setSelection(keys)">Select All</button>
+      }
+      <button type="button" (click)="setSelection([])">Clear All</button>
+    </div>
+  </section>
+</ng-template>

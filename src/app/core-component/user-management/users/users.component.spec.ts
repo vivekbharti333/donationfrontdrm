@@ -16,6 +16,14 @@ describe('UsersComponent list and address editing', () => {
       { getLoginUser: () => ({ roleType: 'SUPERADMIN' }) } as any, messages, api, {} as any, { get: () => 'SUPERADMIN' } as any);
     component.createForms();
   });
+  it('requires a permission before updating', () => {
+    const permissions = component.editUserForm.get('permissions')!;
+    expect(permissions.hasError('required')).toBeTrue();
+    permissions.setValue(['program']);
+    expect(permissions.valid).toBeTrue();
+    permissions.setValue([]);
+    expect(permissions.hasError('required')).toBeTrue();
+  });
   it('accepts numeric address response codes', () => {
     api.getAddressDetailsByUserId.and.returnValue(of({ responseCode: 200, listPayload: [{ addressType: 'CURRENT', addressLine: 'Saved' }] }));
     const callback = jasmine.createSpy(); component.getAddressDetailsByUserId({ id: 1 }, callback);
@@ -40,7 +48,7 @@ describe('UsersComponent list and address editing', () => {
     expect(component.serialNumberArray).toEqual([3]); component.ngOnDestroy();
   });
   it('accepts names and keeps the editor open when an update is rejected', () => {
-    component.editUserForm.patchValue({ firstName: 'Vivek', lastName: 'Bharti', roleType: 'ADMIN', mobileNo: '9876543210', alternateMobile: '9876543211', emailId: 'user@example.com' });
+    component.editUserForm.patchValue({ firstName: 'Vivek', lastName: 'Bharti', roleType: 'ADMIN', mobileNo: '9876543210', alternateMobile: '9876543211', emailId: 'user@example.com', permissions: ['create-user'] });
     expect(component.editUserForm.valid).toBeTrue();
     component.userUpdateDialog = { close: jasmine.createSpy() };
     api.updateUserDetails.and.returnValue(of({ responseCode: 200, payload: { respCode: 400, respMesg: 'Rejected' } }));

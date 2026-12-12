@@ -11,13 +11,14 @@
 }
 
 // Keep every configured menu icon visually consistent with the original sidebar icons.
-#sidebar .sidebar-menu .sub-active > i.feather {
+#sidebar .sidebar-menu .sub-active > i.menu-symbol {
   display: inline-flex;
   width: 18px;
   height: 18px;
   align-items: center;
   justify-content: center;
   flex: 0 0 18px;
+  margin-right: 10px;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -26,18 +27,9 @@
   font-size: 18px;
   line-height: 1;
   -webkit-text-fill-color: currentColor;
-}
 
-#sidebar .sidebar-menu .sub-active > i.feather::before {
-  color: inherit;
-}
-
-#sidebar .sidebar-menu .sub-active > .whatsapp-menu-icon {
-  display: inline-block;
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-  color: inherit;
-  transform: scale(1.5);
+  &::before { color: inherit; }
+  &.fas { font-size: 16px; }
+  &.fab { font-size: 19px; }
 }
 

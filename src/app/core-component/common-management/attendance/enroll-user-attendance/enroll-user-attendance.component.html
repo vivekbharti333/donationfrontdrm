@@ -1,8 +1,42 @@
 <section class="card camera-card enrollment">
   <div class="card-body">
     <h1 class="screen-title"><i class="fas fa-camera" aria-hidden="true"></i>Enroll face for attendance</h1>
+    @if (loginId && canSelectUser) {
+      <div class="mb-3">
+        <label for="enrollment-user" class="form-label">Select user</label>
+        <select #userSelect id="enrollment-user" class="form-select"
+                [disabled]="opening || cameraReady || saving || userListState === 'loading'"
+                (change)="selectUser(userSelect.value)">
+          @for (user of users; track user.loginId) {
+            <option [value]="user.loginId" [selected]="user.loginId === loginId">
+              {{ user.firstName }} {{ user.lastName }} ({{ user.loginId }})
+            </option>
+          }
+        </select>
+        @if (userListState === 'loading') {
+          <small role="status">Loading users...</small>
+        } @else if (userListState === 'failed') {
+          <div role="alert">Couldn't load other users.
+            <button type="button" class="btn btn-link p-0" (click)="loadUsers()">Retry</button>
+          </div>
+        }
+      </div>
+    }
     @if (!loginId) {
       <p role="alert">Sign in to enroll your face.</p>
+    } @else if (statusCheck === 'loading') {
+      <p role="status">Checking enrollment...</p>
+    } @else if (statusCheck === 'failed') {
+      <p role="alert">We couldn't check enrollment. Please try again.</p>
+      <button type="button" class="btn btn-outline-secondary" (click)="checkEnrollment()">Try again</button>
+    } @else if (enrolled) {
+      <div class="attendance-success" role="status">
+        <i class="fas fa-check" aria-hidden="true"></i>
+        <div>
+          <h2>Face enrollment complete</h2>
+          <p>{{ loginId === currentUser.loginId ? 'You can now mark your attendance using face recognition.' : 'This user can now mark attendance using face recognition.' }}</p>
+        </div>
+      </div>
     } @else {
       @if (!cameraReady && !photos.length && !message) {
         <p>Face the light and center your face in the oval. Follow the movement prompts, then hold each pose while the camera takes five photos.</p>
@@ -37,15 +71,17 @@
       </div>
     }
 
-    @if (loginId && !cameraReady && photos.length < angles.length) {
+    @if (enrolled) {
+      <button type="button" class="btn btn-outline-secondary" (click)="startCamera()">Retake enrollment photos</button>
+    } @else if (loginId && statusCheck === 'ready' && !cameraReady && photos.length < angles.length) {
       <button type="button" class="btn btn-primary" (click)="startCamera()" [disabled]="opening">
-        {{ opening ? 'Opening cameraΓÇª' : error ? 'Try again' : photos.length ? 'Resume enrollment' : 'Start camera' }}
+        {{ opening ? 'Opening camera...' : error ? 'Try again' : photos.length ? 'Resume enrollment' : 'Start camera' }}
       </button>
     }
 
     @if (photos.length === angles.length) {
       <button type="button" class="btn btn-primary" (click)="submit()" [disabled]="saving">
-        {{ saving ? 'SavingΓÇª' : 'Save enrollment' }}
+        {{ saving ? 'Saving...' : 'Save enrollment' }}
       </button>
       <button type="button" class="btn btn-outline-secondary retake" (click)="retakePhotos()" [disabled]="saving">Retake photos</button>
     }

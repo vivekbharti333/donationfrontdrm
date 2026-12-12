@@ -1,0 +1,117 @@
+<section class="card logs" aria-labelledby="logs-title">
+  <header>
+    <h1 id="logs-title"><i class="fas fa-history" aria-hidden="true"></i>Attendance logs</h1>
+    <button type="button" class="btn btn-outline-secondary refresh" aria-label="Refresh attendance logs"
+            (click)="loadLogs()" [disabled]="state === 'loading'">
+      <i class="fas fa-sync-alt" aria-hidden="true"></i><span class="ms-2">Refresh</span>
+    </button>
+  </header>
+
+  @if (canSelectUser) {
+    <div class="user-filter">
+      <label for="logs-user" class="form-label">Select user</label>
+      <select #userSelect id="logs-user" class="form-select" [disabled]="userListState === 'loading'"
+              (change)="selectUser(userSelect.value)">
+        @for (user of users; track user[0]) {
+          <option [value]="user[0]" [selected]="user[0] === loginId">{{ user[1] }}</option>
+        }
+      </select>
+      @if (userListState === 'loading') {
+        <small role="status">Loading users...</small>
+      } @else if (userListState === 'error') {
+        <div role="alert">Couldn’t load other users.
+          <button type="button" class="btn btn-link p-0" (click)="loadUsers()">Retry</button>
+        </div>
+      }
+    </div>
+  }
+
+  @if (state === 'loading') {
+    <p class="notice" role="status">Loading attendance records...</p>
+  } @else if (state === 'error') {
+    <div class="notice" role="alert">
+      <p>We couldn’t load the attendance records.</p>
+      <button type="button" class="btn btn-primary" (click)="loadLogs()">Try again</button>
+    </div>
+  } @else if (!logs.length) {
+    <p class="notice" role="status">No attendance records yet.</p>
+  } @else {
+    <table aria-labelledby="logs-title">
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Punch-in</th>
+          <th scope="col">Punch-out</th>
+          <th scope="col">Working hours</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (log of pageRows; track log.id) {
+          <tr>
+            <th scope="row">{{ (log.attendanceDate | date:'dd MMM yyyy') || '—' }}
+              <small>{{ log.attendanceDate | date:'EEEE' }}</small>
+            </th>
+            <td>
+              <span class="mobile-label" aria-hidden="true">Punch-in</span>
+              <span class="punch-time">{{ formatTime(log.punchInTime) }}</span>
+              @if (log.punchInTime) {
+                <button type="button" class="view-photo" (click)="showPhoto(viewer, log, 'IN')"
+                        [attr.aria-label]="'View punch-in photo for ' + log.attendanceDate">
+                  <i class="fas fa-camera" aria-hidden="true"></i> View photo
+                </button>
+              }
+              @if (log.punchInLocation) { <small>{{ log.punchInLocation }}</small> }
+            </td>
+            <td>
+              <span class="mobile-label" aria-hidden="true">Punch-out</span>
+              <span class="punch-time">{{ formatTime(log.punchOutTime) }}</span>
+              @if (log.punchOutTime) {
+                <button type="button" class="view-photo" (click)="showPhoto(viewer, log, 'OUT')"
+                        [attr.aria-label]="'View punch-out photo for ' + log.attendanceDate">
+                  <i class="fas fa-camera" aria-hidden="true"></i> View photo
+                </button>
+              }
+              @if (log.punchOutLocation) { <small>{{ log.punchOutLocation }}</small> }
+            </td>
+            <td class="duration">
+              <span class="mobile-label" aria-hidden="true"><i class="far fa-clock me-1"></i> Working hours</span>
+              {{ workingHours(log) }}
+            </td>
+            <td>
+              @if (log.punchInTime && log.punchOutTime) {
+                <span class="status complete">Complete</span>
+              } @else {
+                <span class="status pending">{{ log.punchInTime ? 'No punch-out' : 'No punch-in' }}</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <footer>
+      <span aria-live="polite">{{ page * pageSize + 1 }}–{{ page * pageSize + pageRows.length }} of {{ logs.length }}</span>
+      @if (logs.length > pageSize) {
+        <nav aria-label="Attendance pages">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="page === 0" (click)="page = page - 1">Previous</button>
+          <button type="button" class="btn btn-outline-secondary" [disabled]="(page + 1) * pageSize >= logs.length" (click)="page = page + 1">Next</button>
+        </nav>
+      }
+    </footer>
+  }
+</section>
+<dialog #viewer class="photo-viewer" aria-labelledby="photo-heading" (close)="clearPhoto()">
+  <button type="button" class="btn-close float-end" aria-label="Close photo" (click)="viewer.close()"></button>
+  @if (selected; as item) {
+    <h2 id="photo-heading">{{ item.type === 'IN' ? 'Punch-in' : 'Punch-out' }} photo</h2>
+    <p>{{ item.log.attendanceDate | date:'dd MMM yyyy' }} ·
+      {{ formatTime(item.type === 'IN' ? item.log.punchInTime : item.log.punchOutTime) }}</p>
+    @if (photoError) {
+      <p role="alert">{{ photoError }}</p>
+    } @else if (photoUrl) {
+      <img [src]="photoUrl" alt="Attendance photo" (error)="photoError = 'This photo could not be displayed.'">
+    } @else {
+      <p role="status">Loading photo...</p>
+    }
+  }
+</dialog>

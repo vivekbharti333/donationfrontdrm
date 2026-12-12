@@ -1,0 +1,114 @@
+<section class="card locations" aria-labelledby="locations-title">
+  <header>
+    <h1 id="locations-title"><i class="fas fa-map-marker-alt" aria-hidden="true"></i>Attendance locations</h1>
+    @if (canManage) {
+      <button type="button" class="btn btn-primary" [disabled]="loading" (click)="openForm()">
+        <i class="fas fa-plus me-2" aria-hidden="true"></i>Add location
+      </button>
+    }
+  </header>
+  @if (!canManage) {
+    <p class="notice" role="alert">Only a superadmin can manage attendance locations.</p>
+  } @else {
+    @if (confirmation) {
+      <p class="confirmation" role="status"><i class="fas fa-check-circle me-2" aria-hidden="true"></i>{{ confirmation }}</p>
+    }
+    @if (loading) {
+      <p class="notice" role="status">Loading locations...</p>
+    } @else if (listError) {
+      <div class="notice" role="alert">
+        <p>{{ listError }}</p>
+        <button class="btn btn-outline-secondary" type="button" (click)="loadLocations()">Try again</button>
+      </div>
+    } @else if (!locations.length) {
+      <div class="notice" role="status">
+        <h2>No locations yet</h2>
+        <p class="mb-0">Select Add location to register your first office or branch.</p>
+      </div>
+    } @else {
+      <table aria-labelledby="locations-title">
+        <thead>
+          <tr><th scope="col">Location</th><th scope="col">Coordinates</th><th scope="col">Radius</th><th scope="col">Status</th><th scope="col" class="action">Action</th></tr>
+        </thead>
+        <tbody>
+          @for (location of locations; track location.id) {
+            <tr>
+              <th scope="row">{{ location.locationName }}
+                @if (location.address) { <small>{{ location.address }}</small> }
+              </th>
+              <td><span class="mobile-label">Coordinates</span>{{ location.latitude }}, {{ location.longitude }}</td>
+              <td><span class="mobile-label">Radius</span>{{ location.radiusMeter }} m</td>
+              <td><span class="badge-status" [class.active-location]="location.status === 'ACTIVE'">
+                {{ location.status === 'ACTIVE' ? 'Active' : location.status === 'INACTIVE' ? 'Inactive' : location.status }}
+              </span></td>
+              <td class="action">
+                <button type="button" class="edit-location" title="Edit location"
+                        [attr.aria-label]="'Edit ' + location.locationName" (click)="openForm(location)">
+                  <i class="fas fa-pen" aria-hidden="true"></i>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>
+
+<dialog #editor aria-labelledby="location-heading" (cancel)="$event.preventDefault(); !saving && closeForm()">
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <header>
+      <h2 id="location-heading">{{ editingId === null ? 'Add location' : 'Edit location' }}</h2>
+      <button type="button" class="btn-close" aria-label="Close" (click)="closeForm()" [disabled]="saving"></button>
+    </header>
+    <fieldset [disabled]="saving">
+      <div>
+        <label for="location-name">Location name</label>
+        <input class="form-control" id="location-name" formControlName="locationName" placeholder="e.g. Noida Head Office" maxlength="255" required autofocus>
+        @if (form.controls.locationName.touched && form.controls.locationName.invalid) {
+          <small role="alert">Enter a location name.</small>
+        }
+      </div>
+      <div>
+        <label for="location-address">Address <span>(optional)</span></label>
+        <textarea class="form-control" id="location-address" rows="2" formControlName="address" maxlength="500" placeholder="Street, city and PIN code"></textarea>
+      </div>
+      <div>
+        <button class="locate" type="button" (click)="useCurrentLocation()" [disabled]="locating">
+          <i class="fas fa-crosshairs me-1" aria-hidden="true"></i>{{ locating ? 'Finding your location...' : 'Use current location' }}
+        </button>
+        @if (gpsError) { <small role="alert">{{ gpsError }}</small> }
+        <div class="coordinates">
+          <div>
+            <label for="latitude">Latitude</label>
+            <input class="form-control" type="number" id="latitude" step="any" min="-90" max="90" placeholder="28.4744"
+                   formControlName="latitude" required [readOnly]="locating">
+            @if (form.controls.latitude.touched && form.controls.latitude.invalid) {
+              <small role="alert">Enter a value from -90 to 90.</small>
+            }
+          </div>
+          <div>
+            <label for="longitude">Longitude</label>
+            <input class="form-control" type="number" id="longitude" step="any" min="-180" max="180" placeholder="77.5040"
+                   formControlName="longitude" required [readOnly]="locating">
+            @if (form.controls.longitude.touched && form.controls.longitude.invalid) {
+              <small role="alert">Enter a value from -180 to 180.</small>
+            }
+          </div>
+        </div>
+      </div>
+      <div>
+        <label for="radius">Allowed radius (metres)</label>
+        <input class="form-control" type="number" id="radius" formControlName="radiusMeter" min="1" step="1" required>
+        @if (form.controls.radiusMeter.touched && form.controls.radiusMeter.invalid) {
+          <small role="alert">Enter a positive whole number of metres.</small>
+        }
+      </div>
+      @if (saveError) { <div class="alert alert-danger mb-0" role="alert">{{ saveError }}</div> }
+    </fieldset>
+    <footer>
+      <button class="btn btn-outline-secondary" type="button" (click)="closeForm()" [disabled]="saving">Cancel</button>
+      <button class="btn btn-primary" type="submit" [disabled]="saving || locating">{{ saving ? 'Saving...' : editingId === null ? 'Save location' : 'Save changes' }}</button>
+    </footer>
+  </form>
+</dialog>

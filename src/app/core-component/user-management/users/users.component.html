@@ -41,29 +41,17 @@
 <!-- /product list -->
 <div class="card table-list-card users-list-card">
   <div class="card-body users-list-body">
-    <div class="table-top users-toolbar">
-      <div class="search-set">
-        <div class="search-input">
-          <span class="btn btn-searchset"><i class="feather icon-search feather-search"></i></span>
-          <div class="dataTables_filter">
-            <label aria-label="Search users">
-              <input [(ngModel)]="searchDataValue" [ngModelOptions]="{ standalone: true }"
-                (ngModelChange)="searchData(searchDataValue)" type="search" class="form-control"
-                placeholder="Search name, user ID, mobile or role…" />
-            </label>
-          </div>
-        </div>
+    <div class="users-toolbar">
+      <div class="user-search">
+        <i class="feather icon-search" aria-hidden="true"></i>
+        <input [(ngModel)]="searchDataValue" [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="searchData($event)" type="search" class="form-control" aria-label="Search users"
+          placeholder="Search name, user ID, mobile or role." />
       </div>
-      <div class="search-path">
-        <div class="d-flex align-items-center">
-        </div>
-      </div>
-      <div class="form-sort">
-        <div class="users-count-group">
-          <span class="users-count"><strong>{{ totalData }}</strong> {{ totalData === 1 ? 'user' : 'users' }}</span>
-          <span class="users-count users-count-active"><strong>{{ activeUserCount }}</strong> Active</span>
-          <span class="users-count users-count-inactive"><strong>{{ inactiveUserCount }}</strong> Inactive</span>
-        </div>
+      <div class="users-count-group">
+        <span class="users-count"><strong>{{ totalData }}</strong> {{ totalData === 1 ? 'user' : 'users' }}</span>
+        <span class="users-count users-count-active"><strong>{{ activeUserCount }}</strong> Active</span>
+        <span class="users-count users-count-inactive"><strong>{{ inactiveUserCount }}</strong> Inactive</span>
       </div>
     </div>
     <!-- /Filter -->
@@ -121,13 +109,12 @@
         <thead>
           <tr>
             <th class="user-photo-column"></th>
-            <th mat-sort-header="userName">Full Name</th>
-            <th mat-sort-header="loginId">Userid</th>
+            <th scope="col" mat-sort-header="userName">Full Name</th>
             <th mat-sort-header="phone">Mobile</th>
             <th mat-sort-header="userCode">User Code</th>
             <th mat-sort-header="role">Role</th>
             <th mat-sort-header="createdOn">Created On</th>
-            <th>Validity Expires On</th>
+            <th *ngIf="isMainAdmin">Validity Expires On</th>
             <th mat-sort-header="status">Status</th>
             <th *ngIf="canManageUsers" class="no-sort">Action</th>
           </tr>
@@ -145,13 +132,17 @@
                 </a>
               </div>
             </td>
-            <td><span class="user-name-cell">{{ data.firstName }} {{ data.lastName }}</span></td>
-            <td>{{ data.loginId }}</td>
+            <td>
+              <div class="identity-details">
+                <span class="user-name-cell">{{ data.firstName }} {{ data.lastName }}</span>
+                <strong class="user-login-id">user id : {{ data.loginId }}</strong>
+              </div>
+            </td>
             <td>{{ data.mobileNo }}</td>
             <td>{{ data.userCode }}</td>
             <td><span class="role-pill">{{ data.roleType }}</span></td>
             <td>{{ data.createdAt | date : "dd-MM-yyyy | HH:mm" }}</td>
-            <td class="validity-cell">
+            <td *ngIf="isMainAdmin" class="validity-cell">
               <span>{{ data.validityExpireOn ? (data.validityExpireOn | date : 'dd-MM-yyyy') : '—' }}</span>
               <button *ngIf="canUpdateValidity(data)" type="button" class="user-validity-edit" title="Update validity expiry"
                 aria-label="Update validity expiry" (click)="openValidityModal(validityDialogTemplate, data)">
@@ -214,19 +205,21 @@
           (error)="useDefaultUserImage($event)"
         />
 
-        <h3 class="user-card-name">{{ u.firstName }} {{ u.lastName }}</h3>
+        <div class="identity-details">
+          <h3 class="user-card-name">{{ u.firstName }} {{ u.lastName }}</h3>
+          <strong class="user-login-id">user id : {{ u.loginId }}</strong>
+        </div>
       </div>
 
     </div>
 
     <!-- BODY -->
     <div class="card-body">
-      <p><span class="label">Login ID:</span> {{ u.loginId }}</p>
       <p><span class="label">Mobile:</span> {{ u.mobileNo }}</p>
       <p><span class="label">User Code:</span> {{ u.userCode }}</p>
       <p><span class="label">User Role:</span> {{ u.roleType }}</p>
       <p><span class="label">Date:</span> {{ u.createdAt | date:'dd/MM/yyyy | HH:mm' }}</p>
-      <p><span class="label">Validity Expires On:</span> {{ u.validityExpireOn ? (u.validityExpireOn | date:'dd/MM/yyyy') : '—' }}</p>
+      <p *ngIf="isMainAdmin"><span class="label">Validity Expires On:</span> {{ u.validityExpireOn ? (u.validityExpireOn | date:'dd/MM/yyyy') : '—' }}</p>
     </div>
 
     <!-- ACTIONS -->
@@ -276,254 +269,129 @@
   </div>
 </div>
 
-<ng-template #dialogTemplate let-dialog>
-  <div class="modalHeaderContainer user-edit-header">
-    <div>
-      <span class="edit-dialog-eyebrow">User management</span>
-      <h2 mat-dialog-title class="p-0">Edit User</h2>
-      <p>Update account details, access, and address information.</p>
-    </div>
-    <button type="button" mat-dialog-close class="user-edit-close" aria-label="Close edit user dialog">
-      <i class="feather icon-x" aria-hidden="true"></i>
-    </button>
-  </div>
-
-  <form class="user-edit-form" [formGroup]="editUserForm" (ngSubmit)="updateUserDetails()">
-    <mat-dialog-content class="modalContent user-edit-content">
-      <div class="modal-body custom-modal-body">
-        <div class="card user-edit-card">
-          <div class="card-body">
-            <div class="new-employee-field">
-              <div class="card-title-head user-section-heading">
-                <h6>
-                  <span><i class="feather icon-info feather-edit"></i></span>Personal Information
-                </h6>
-              </div>
-
-              <div class="profile-pic-upload user-photo-panel">
-          <div class="profile-pic">
-            <!-- Check if the userPicture field in the form is empty -->
-            <ng-container *ngIf="!editUserForm.get('userPicture')?.value; else showImage">
-              <span><i class="feather icon-plus-circle plus-down-add"></i> Profile Photo</span>
-            </ng-container>
-            <ng-template #showImage>
-              <img [src]="editUserPicturePreview" alt="Profile Picture"
-                class="uploaded-profile-pic" (error)="useDefaultUserImage($event)" />
-            </ng-template>
-          </div>
-          <div class="input-blocks mb-0">
-            <div class="image-upload mb-0">
-              <input type="file" class="form-control" id="userPicture" accept="image/*" (change)="onFileSelected($event)" />
-              <div class="image-uploads">
-                <h4>Change Image</h4>
-              </div>
+<ng-template #dialogTemplate>
+  <form class="user-editor" [formGroup]="editUserForm" (ngSubmit)="updateUserDetails()" [attr.aria-busy]="isUpdatingUser">
+    <header class="editor-header">
+      <div>
+        <h2 mat-dialog-title>Edit user</h2>
+        <p>Login ID <strong>{{ editUserForm.get('loginId')?.value }}</strong></p>
+      </div>
+      <button type="button" class="dismiss" mat-dialog-close [disabled]="isUpdatingUser" aria-label="Close edit user dialog">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </header>
+    <mat-dialog-content class="editor-scroll">
+      <div class="user-form">
+        <section aria-labelledby="edit-access">
+          <h3 id="edit-access"><i class="fas fa-shield-alt" aria-hidden="true"></i>Account access</h3>
+          <div class="fields access-grid">
+            <div>
+              <label for="edit-user-service">Service</label>
+              <input id="edit-user-service" class="form-control" formControlName="service" readonly>
+            </div>
+            <div>
+              <label id="edit-role">Role *</label>
+              <mat-select aria-labelledby="edit-role" formControlName="roleType" placeholder="Select role" required>
+                @if (currentRoleOutsideList && editUserForm.get('roleType')?.value === currentRoleOutsideList) {
+                  <mat-option [value]="currentRoleOutsideList" disabled>{{ currentRoleOutsideList }} (current)</mat-option>
+                }
+                @for (role of userRoleList; track role.value) {
+                  <mat-option [value]="role.value">{{ role.name }}</mat-option>
+                }
+              </mat-select>
+              @if (editUserForm.get('roleType')?.touched && editUserForm.get('roleType')?.invalid) {
+                <small role="alert">Select a role.</small>
+              }
+            </div>
+            <div>
+              <label id="edit-leader">Team leader</label>
+              <mat-select aria-labelledby="edit-leader" formControlName="createdBy" placeholder="Select team leader">
+                @for (leader of userList; track $index) {
+                  <mat-option [value]="leader.loginId">{{ leader.firstName }} {{ leader.lastName }}</mat-option>
+                }
+              </mat-select>
+            </div>
+            <div>
+              <label>Permissions *</label>
+              <app-permission-picker [control]="editUserForm.get('permissions')" [options]="permissionsList"></app-permission-picker>
             </div>
           </div>
-        </div>
-
-              <div class="row">
-              <div class="col-lg-4 col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label requiredField">Role Type</label>
-                    <mat-select class="space-select select" formControlName="roleType" placeholder="Select Role Type">
-                      <mat-option *ngFor="let data of userRoleList" [value]="data.value">
-                        {{data.name}}
-                      </mat-option>
-                    </mat-select>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label requiredField">Team Leader</label>
-                    <mat-select class="space-select select" formControlName="createdBy"
-                      placeholder="Select Team Leader">
-                      <mat-option *ngFor="let data of userList" [value]="data.loginId">
-                        {{data.firstName}} {{data.lastName}}
-                      </mat-option>
-                    </mat-select>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label" for="edit-user-service">Service</label>
-                    <input id="edit-user-service" type="text" class="form-control" formControlName="service" readonly>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label" id="edit-user-permissions-label">Permission (optional)</label>
-                    <mat-select class="space-select select" formControlName="permissions" placeholder="Select Permission"
-                      multiple panelClass="create-user-permissions-panel" aria-labelledby="edit-user-permissions-label">
-                      <label class="permission-select-all" *ngIf="permissionsList.length"
-                        (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
-                        <input type="checkbox" [checked]="allPermissionsSelected"
-                          [indeterminate]="!allPermissionsSelected && !!editUserForm.get('permissions')?.value?.length"
-                          (change)="toggleAllPermissions($any($event.target).checked)">
-                        <span>Select All Permissions</span>
-                      </label>
-                      <mat-option *ngFor="let data of permissionsList" [value]="data.value">
-                        {{ data.name }}
-                      </mat-option>
-                    </mat-select>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label requiredField">First Name</label>
-                    <input type="text" class="form-control" formControlName="firstName" required>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label requiredField">Last Name</label>
-                    <input type="text" class="form-control" formControlName="lastName" required>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label requiredField">Date of Birth</label>
-                    <div class="input-blocks">
-                      <div class="input-groupicon calender-input date-input1">
-                        <i class="feather icon-calendar info-img"></i>
-                        <input type="date" class="datetimepicker form-control" formControlName="dob" placeholder="Select Date"
-                          name="dob">
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label requiredField">Mobile Number</label>
-                    <input type="text" class="form-control" formControlName="mobileNo" required>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label requiredField">Alternate Mobile Number</label>
-                    <input type="text" class="form-control" formControlName="alternateMobile" required>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label" for="edit-user-email">Email ID (optional)</label>
-                    <input id="edit-user-email" type="email" class="form-control" formControlName="emailId"
-                      [class.is-invalid]="editUserForm.get('emailId')?.touched && editUserForm.get('emailId')?.invalid"
-                      [attr.aria-describedby]="editUserForm.get('emailId')?.touched && editUserForm.get('emailId')?.invalid ? 'edit-user-email-error' : null">
-                    <small id="edit-user-email-error" class="invalid-feedback"
-                      *ngIf="editUserForm.get('emailId')?.touched && editUserForm.get('emailId')?.invalid">
-                      Enter a valid email address.
-                    </small>
-                  </div>
-                </div>
-
+        </section>
+        <section aria-labelledby="edit-personal">
+          <h3 id="edit-personal"><i class="fas fa-user" aria-hidden="true"></i>Personal details</h3>
+          <div class="profile-layout">
+            <div class="photo">
+              <div class="portrait">
+                @if (editUserForm.get('userPicture')?.value) {
+                  <img [src]="editUserPicturePreview" alt="Profile photo" (error)="useDefaultUserImage($event)">
+                } @else {
+                  <i class="fas fa-user" aria-hidden="true"></i>
+                }
               </div>
-
-              <!-- <div formArrayName="addressList">
-                <div *ngFor="let address of addressList.controls; let i=index">
-                  <div [formGroupName]="i">
-                    <div class="inner-header" *ngIf="i === 0 ">Current Address</div>
-                    <div class="inner-header" *ngIf="i === 1">Parmanent Address</div>
-      
-                    <div class="row">
-                      <input class="form-control" *ngIf="i === 0" type="text" pInputText [value]="'BILLING'"formControlName="addressType" hidden>
-                      <input class="form-control" *ngIf="i === 1" type="text" pInputText [value]="'DELIVERY'" formControlName="addressType" hidden>
-                    </div> -->
-
-
-              <div class="other-info">
-
-                <p *ngIf="addressesUnavailable" class="text-warning" role="status">
-                  Addresses could not be loaded. Reopen this user to retry editing addresses.
-                </p>
-                <div formArrayName="addressList">
-                  <div *ngFor="let address of addressList.controls; let i=index">
-                    <div class="card-title-head address-section">
-                      <div [formGroupName]="i">
-                        <div class="inner-header" *ngIf="i === 0 ">
-                          <h6><span><i class="feather icon-info feather-edit"></i></span>Current Address </h6>
-                        </div>
-                        <div class="inner-header" *ngIf="i === 1">
-                          <h6><span><i class="feather icon-map-pin"></i></span>Permanent Address</h6>
-                        </div>
-                        <label *ngIf="i === 1" class="d-inline-flex align-items-center gap-2 mb-3">
-                          <input type="checkbox" [checked]="sameAsCurrentAddress"
-                            (change)="onSameAddressChange($any($event.target).checked)">
-                          <span>Same as Current Address</span>
-                        </label>
-
-                        <div class="row">
-                          <input class="form-control" *ngIf="i === 0" type="text" pInputText value="CURRENT" formControlName="addressType" hidden>
-                          <input class="form-control" *ngIf="i === 1" type="text" pInputText value="PERMANENT" formControlName="addressType" hidden>
-                        </div>
-
-                        <div class="row">
-                          <div class="col-sm-6 form-group">
-                            <label class="form-label">Address </label>
-                            <input class="form-control" type="text" pInputText formControlName="addressLine"
-                              maxlength="100">
-                          </div>
-                          <div class="col-sm-6 form-group">
-                            <label class="form-label">Landmark</label>
-                            <input class="form-control" type="text" pInputText formControlName="landmark"
-                              maxlength="30">
-                          </div>
-                        </div>
-
-                        <div class="row">
-                          <div class="col-sm-2 form-group">
-                            <label class="form-label">District</label>
-                            <input class="form-control" pInputText type="text" formControlName="district"
-                              maxlength="50">
-                          </div>
-                          <div class="col-sm-2 form-group">
-                            <label class="form-label">City</label>
-                            <input class="form-control" pInputText type="text" formControlName="city" maxlength="50">
-                          </div>
-                          <div class="col-sm-2 form-group">
-                            <label class="form-label">State</label>
-                            <input class="form-control" pInputText type="text" formControlName="state" maxlength="50">
-                          </div>
-                          <div class="col-sm-2 form-group">
-                            <label class="form-label">Country</label>
-                            <input class="form-control" pInputText type="text" formControlName="country" maxlength="50"
-                              readonly>
-                          </div>
-                          <div class="col-sm-2 form-group">
-                            <label class="form-label">Pincode</label>
-                            <input class="form-control" pInputText type="text" formControlName="pincode" maxlength="50">
-                          </div>
-
-                        </div>
-                        <!-- <button type="button" class="btn btn-danger btn-close" (click)="removeItem(i)" aria-label="Close"></button> -->
-                      </div>
-                    </div>
-                  </div>
+              <input #editPhoto type="file" hidden accept="image/*" (change)="onFileSelected($event); editPhoto.value = ''">
+              <button type="button" class="choose-photo" (click)="editPhoto.click()">
+                <i class="fas fa-camera" aria-hidden="true"></i>{{ editUserForm.get('userPicture')?.value ? 'Change photo' : 'Add photo' }}
+              </button>
+            </div>
+            <div class="fields">
+              @for (field of personalFields; track field.key) {
+                <div>
+                  <label [for]="'edit-' + field.key">{{ field.label }}
+                    @if (field.key === 'emailId' || field.key === 'dob') { <span class="optional">Optional</span> }
+                    @else { * }
+                  </label>
+                  <input class="form-control" [type]="field.type" [formControlName]="field.key" [id]="'edit-' + field.key"
+                    [attr.inputmode]="field.type === 'tel' ? 'numeric' : null"
+                    [required]="field.key !== 'emailId' && field.key !== 'dob'"
+                    [class.is-invalid]="editUserForm.get(field.key)?.touched && editUserForm.get(field.key)?.invalid">
+                  @if (editUserForm.get(field.key)?.touched && editUserForm.get(field.key)?.invalid) {
+                    <small role="alert">{{ editUserForm.get(field.key)?.hasError('required') ? field.label + ' is required.' :
+                      field.type === 'tel' ? 'Use digits only.' : field.type === 'email' ? 'Enter a valid email address.' : 'Use letters, spaces or dots.' }}</small>
+                  }
                 </div>
-              </div>
-
+              }
             </div>
           </div>
+        </section>
+        @if (addressesUnavailable) {
+          <p class="address-warning" role="status">Addresses could not be loaded. Reopen this user to retry. Saving will leave existing addresses unchanged.</p>
+        }
+        <div class="addresses" formArrayName="addressList">
+          @for (address of addressList.controls; track address; let i = $index) {
+            <section [formGroupName]="i">
+              <div class="address-heading">
+                <h3><i class="fas" [class.fa-map-marker-alt]="i === 0" [class.fa-home]="i === 1" aria-hidden="true"></i>
+                  {{ i === 0 ? 'Current address' : 'Permanent address' }}
+                </h3>
+                @if (i === 1) {
+                  <label class="same-address">
+                    <input #same type="checkbox" [checked]="sameAsCurrentAddress" (change)="onSameAddressChange(same.checked)">
+                    Same as current address
+                  </label>
+                }
+              </div>
+              <div class="address-fields">
+                @for (field of addressFields; track field.key) {
+                  <div [class.full]="field.key === 'addressLine'">
+                    <label [for]="'edit-' + field.key + i">{{ field.label }}</label>
+                    <input class="form-control" [id]="'edit-' + field.key + i" [formControlName]="field.key"
+                      [attr.maxlength]="field.limit" [attr.inputmode]="field.key === 'pincode' ? 'numeric' : null"
+                      [readonly]="field.key === 'country'">
+                  </div>
+                }
+              </div>
+            </section>
+          }
         </div>
       </div>
     </mat-dialog-content>
-    <mat-dialog-actions class="dialogAction user-edit-actions">
-      <div class="user-edit-action-buttons">
-        <button type="button" class="btn user-cancel-btn" mat-dialog-close>Cancel</button>
-        <!-- <button type="submit" class="btn btn-submit" [disabled]="!userForm.form.valid"> Update User </button> -->
-        <button type="submit" class="btn btn-submit user-save-btn" [disabled]="isUpdatingUser">
-          <i class="feather icon-check me-1"></i>Update User
-        </button>
-      </div>
-      <!-- <button mat-button (click)="dialog.close()">Close</button> -->
+    <mat-dialog-actions class="editor-actions">
+      <button type="button" class="user-cancel-btn" mat-dialog-close [disabled]="isUpdatingUser">Cancel</button>
+      <button type="submit" class="save-user" [disabled]="isUpdatingUser">
+        @if (isUpdatingUser) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }
+        @else { <i class="fas fa-check" aria-hidden="true"></i> }
+        {{ isUpdatingUser ? 'Saving...' : 'Save changes' }}
+      </button>
     </mat-dialog-actions>
   </form>
 </ng-template>

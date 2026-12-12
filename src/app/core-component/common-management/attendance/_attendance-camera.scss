@@ -57,6 +57,30 @@
 }
 .instruction { font-size: 1.05rem; font-weight: 600; line-height: 1.45; margin: 0; }
 .feedback { min-height: 1.5em; line-height: 1.5; margin: .2rem 0 0; }
+.attendance-success, .attendance-error {
+  display: flex;
+  gap: .85rem;
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid #b9e5d1;
+  border-radius: .85rem;
+  background: #effbf5;
+  color: #205643;
+
+  i {
+    display: grid;
+    place-items: center;
+    flex: 0 0 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: #137650;
+    color: white;
+  }
+
+  h2 { margin: 0 0 .25rem; color: #12543b; font-size: 1.1rem; font-weight: 600; }
+  p { margin: 0; color: inherit; line-height: 1.5; }
+}
+
 .notice {
   margin: 1rem 0 0;
   padding: .7rem .9rem;

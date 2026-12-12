@@ -1,0 +1,131 @@
+<section class="card assignments" aria-labelledby="assignments-title">
+  <header>
+    <h1 id="assignments-title"><i class="fas fa-map-marker-alt" aria-hidden="true"></i>User attendance locations</h1>
+    @if (canManage) {
+      <button type="button" class="btn btn-primary" (click)="openForm()" [disabled]="loading">
+        <i class="fas fa-plus me-2" aria-hidden="true"></i>Assign locations
+      </button>
+    }
+  </header>
+  @if (!canManage) {
+    <p class="notice" role="alert">Only a superadmin can manage location assignments.</p>
+  } @else {
+    @if (confirmation) {
+      <p class="confirmation" role="status"><i class="fas fa-check-circle me-2" aria-hidden="true"></i>{{ confirmation }}</p>
+    }
+    @if (loading) {
+      <p class="notice" role="status">Loading assignments...</p>
+    } @else if (listError) {
+      <div class="notice" role="alert">
+        <p>{{ listError }}</p>
+        <button type="button" class="btn btn-outline-secondary" (click)="loadAssignments()">Try again</button>
+      </div>
+    } @else if (!assignments.size) {
+      <div class="notice">
+        <h2>No locations assigned yet</h2>
+        <p class="mb-0">Select Assign locations to choose a user and their attendance locations.</p>
+      </div>
+    } @else {
+      <div class="toolbar">
+        <input #search type="search" class="form-control" aria-label="Search users and locations"
+               placeholder="Search by name, login ID or location" [value]="filter" (input)="filter = search.value">
+      </div>
+      <table aria-labelledby="assignments-title">
+        <thead><tr><th scope="col">User</th><th scope="col">Assigned locations</th><th scope="col">Action</th></tr></thead>
+        <tbody>
+          @for (row of visibleRows; track row.loginId) {
+            <tr>
+              <th scope="row">{{ row.name }}
+                @if (row.name !== row.loginId) { <small>{{ row.loginId }}</small> }
+              </th>
+              <td class="branches">
+                @for (location of row.locations; track location.locationId) {
+                  <span class="branch" [class.inactive]="location.locationStatus !== 'ACTIVE'">
+                    {{ location.locationName }} · {{ location.radiusMeter }} m
+                    @if (location.locationStatus !== 'ACTIVE') { (Inactive) }
+                  </span>
+                }
+              </td>
+              <td class="action">
+                <button type="button" class="edit" title="Edit assignments"
+                        [attr.aria-label]="'Edit locations for ' + row.loginId" (click)="openForm(row)">
+                  <i class="fas fa-pen" aria-hidden="true"></i>
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="3" class="notice">No matching users or locations.</td></tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>
+
+<dialog #editor aria-labelledby="assignment-heading" (cancel)="$event.preventDefault(); !saving && closeForm()">
+  <header>
+    <h2 id="assignment-heading">{{ editing ? 'Edit assigned locations' : 'Assign locations' }}</h2>
+    <button type="button" class="btn-close" aria-label="Close" [disabled]="saving" (click)="closeForm()"></button>
+  </header>
+  @if (loadingOptions) {
+    <p class="notice" role="status">Loading options...</p>
+  } @else if (optionsError) {
+    <div class="notice" role="alert">
+      <p>{{ optionsError }}</p>
+      <button type="button" class="btn btn-outline-secondary" (click)="loadOptions()">Retry</button>
+    </div>
+  } @else {
+    <div class="fields">
+      @if (editing) {
+        <strong>{{ assignments.get(loginId)?.name }} ({{ loginId }})</strong>
+      } @else {
+        <label for="assign-user">Select user</label>
+        <select #userSelect id="assign-user" class="form-select" [disabled]="saving" (change)="selectUser(userSelect.value)">
+          <option value="">Choose a user</option>
+          @for (user of users; track user[0]) {
+            <option [value]="user[0]">{{ user[1] }} ({{ user[0] }})</option>
+          }
+        </select>
+      }
+      <fieldset [disabled]="!loginId || saving">
+        <legend>Attendance locations <span>{{ selected.size }} selected</span></legend>
+        @if (listError) {
+          <p class="hint" role="status">Existing assignments could not be loaded. Adding locations will keep any previous assignments.</p>
+        } @else if (!editing && existing.size) {
+          <p class="hint">Already assigned locations are checked. Use Edit to remove them.</p>
+        }
+        @if (editing && unavailable.length) {
+          <div class="alert alert-warning" role="alert">
+            Saving will also remove inactive or unavailable locations.
+            @for (item of unavailable; track item.locationId) { <div>{{ item.locationName }}</div> }
+          </div>
+        }
+        <div class="choices">
+          @for (location of locations; track location.id) {
+            <label class="choice" [class.checked]="selected.has(location.id)">
+              <input type="checkbox" #box [checked]="selected.has(location.id)"
+                     [disabled]="!editing && existing.has(location.id)" (change)="toggle(location.id, box.checked)">
+              <span>{{ location.locationName }}
+                @if (location.address) { <small>{{ location.address }}</small> }
+              </span>
+              <span class="radius">{{ location.radiusMeter }} m</span>
+            </label>
+          } @empty {
+            <p class="hint">No active locations. Add one under Attendance Location first.</p>
+          }
+        </div>
+      </fieldset>
+      @if (confirmClear) {
+        <div role="alert" class="alert alert-warning mb-0">Remove all assigned locations for {{ loginId }}?</div>
+      }
+      @if (saveError) { <div role="alert" class="alert alert-danger mb-0">{{ saveError }}</div> }
+    </div>
+    <footer>
+      <button type="button" class="btn btn-outline-secondary" [disabled]="saving" (click)="closeForm()">Cancel</button>
+      <button type="button" class="btn" [class.btn-danger]="confirmClear" [class.btn-primary]="!confirmClear"
+              [disabled]="!hasChanges" (click)="save()">
+        {{ saving ? 'Saving...' : confirmClear ? 'Remove all' : editing ? 'Save changes' : 'Assign locations' }}
+      </button>
+    </footer>
+  }
+</dialog>

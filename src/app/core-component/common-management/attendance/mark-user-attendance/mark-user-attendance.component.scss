@@ -1,5 +1,21 @@
 @use '../attendance-camera';
 
+.already-complete {
+  background: #eff6ff;
+  border-color: #c5dcfa;
+  color: #294f78;
+  h2 { color: #163c67; }
+  i { background: #245e9c; }
+}
+
+.attendance-error {
+  background: #fff4f3;
+  border-color: #f6c9c4;
+  color: #84342d;
+  h2 { color: #87241c; }
+  i { background: #b33328; }
+}
+
 .photo {
   display: block;
   width: auto;

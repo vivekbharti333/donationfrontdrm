@@ -1,4 +1,5 @@
 import { routes } from './routes';
+import { userAttendance } from '../../core-component/common-management/attendance/attendance-permissions';
 
 const dashboardRoutes = new Map<string, string>([
   ['dashboard', routes.salesDashboard],
@@ -33,14 +34,21 @@ const mainAdminMenuPermissions = [
   'importaint-lead', 'pending-payment', 'won-lead', 'lost-lead', 'assigned-lead', 'reserved',
   'category-type', 'super-category', 'category', 'sub-category', 'general-setting',
   'company-setting', 'email-setting', 'sms-setting', 'otp-setting', 'payment-mode-report',
-  'payment-report', 'attendance-list', 'attendance-mark', 'attendance-report',
+  'payment-report', 'student-mark-attendence', 'student-attendence-list', 'student-attendence-report',
+  ...Object.values(userAttendance).map(option => option.value),
 ];
 
 const menuPermissionAliases = new Map<string, string[]>([
   ['pay-mode-report', ['payment-report', 'payment-mode-report']],
 ]);
 
-export function parsePermissions(value: unknown): string[] {
+const previousSchoolKeys = new Map([
+  ['attendance-mark', 'student-mark-attendence'],
+  ['attendance-list', 'student-attendence-list'],
+  ['attendance-report', 'student-attendence-report'],
+]);
+
+export function parsePermissions(value: unknown, service?: unknown): string[] {
   // Accept API arrays, serialized arrays, and older double-encoded sessions.
   for (let depth = 0; typeof value === 'string' && depth < 3; depth++) {
     try {
@@ -53,10 +61,11 @@ export function parsePermissions(value: unknown): string[] {
       return [];
     }
   }
-  return Array.isArray(value)
-    ? [...new Set(value.filter((item): item is string => typeof item === 'string')
-        .map(item => item.trim().toLowerCase()).filter(Boolean))]
-    : [];
+  if (!Array.isArray(value)) return [];
+  const school = String(service ?? '').trim().toUpperCase() === 'SCHOOL';
+  const keys = value.filter((item): item is string => typeof item === 'string')
+    .map(item => item.trim().toLowerCase()).filter(Boolean);
+  return [...new Set(school ? keys.map(key => previousSchoolKeys.get(key) ?? key) : keys)];
 }
 
 export function permittedDashboardRoutes(permissions: string[]): string[] {

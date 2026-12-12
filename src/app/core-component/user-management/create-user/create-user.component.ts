@@ -1,3 +1,5 @@
+import { userRolesForService } from '../user-roles';
+import { addressFields, personalFields } from '../user-form-fields';
 import { userPermissionsForService } from '../user-service-permissions';
 import { Component } from '@angular/core';
 import { FormGroup, FormArray, FormBuilder, Validators} from '@angular/forms';
@@ -35,8 +37,8 @@ export class CreateUserComponent {
   public addUserForm!: FormGroup;
   public isSubmitting = false;
 
-  public currentAddressType: string = 'CURRENT';
-  public parmanentAddressType: string = 'PERMANENT';
+  readonly personalFields = personalFields;
+  readonly addressFields = addressFields;
   public sameAsCurrentAddress: boolean = false;
 
   public userList: any;
@@ -47,9 +49,6 @@ export class CreateUserComponent {
   public isTeamLeader: boolean = false;
 
 
-  roleTypeForMainAdmin: any = [{value: Constant.superAdmin, name: 'Superadmin'}, {value: Constant.admin, name: 'Admin'}, {value:Constant.teamLeader, name: 'Team Leader'}, { value: Constant.fundraisingOfficer, name: 'Fundrising Officer'}, { value: Constant.donorExecutive, name: 'Donation Executive'}];
-  roleTypeForSuperadmin: any  = [{value: Constant.admin, name: 'Admin'}, {value:Constant.teamLeader, name: 'Team Leader'}, { value: Constant.fundraisingOfficer, name: 'Fundrising Officer'}, { value: Constant.donorExecutive, name: 'Donation Executive'}];
-  roleTypeForAdmin: any = [Constant.teamLeader, Constant.fundraisingOfficer];
   roleTypeFoManager: any = [Constant.fundraisingOfficer];
 
   constructor(
@@ -72,6 +71,7 @@ export class CreateUserComponent {
 
 
   createForms() {
+    this.sameAsCurrentAddress = false;
     this.addUserForm = this.fb.group({
       firstName: ['', [Validators.required, Validators.pattern('^[A-Za-z]+(?:[ .][A-Za-z]+)*$')]],
       lastName: ['', [Validators.required, Validators.pattern('^[A-Za-z]+(?:[ .][A-Za-z]+)*$')]],
@@ -86,11 +86,11 @@ export class CreateUserComponent {
       gender: [''],
       adminId: [''],
       teamleaderId: [''],
-      permissions: [[]],
+      permissions: [[], Validators.required],
 
       addressList: this.fb.array([
-        this.addressForm(),
-        this.addressForm()]),
+        this.addressForm('CURRENT'),
+        this.addressForm('PERMANENT')]),
     });
 
     this.getUserRoleType();
@@ -100,7 +100,7 @@ export class CreateUserComponent {
       if (roleControl?.value && !this.userRoleList.some(role => role.value === roleControl.value)) {
         roleControl.reset('');
       }
-      this.addUserForm.get('permissions')?.setValue([]);
+      this.addUserForm.get('permissions')?.reset([]);
     });
 
     this.addressList.at(0).valueChanges.subscribe(() => {
@@ -133,9 +133,9 @@ export class CreateUserComponent {
     return `Please check ${label.toLowerCase()}.`;
   }
 
-  addressForm() {
+  addressForm(addressType = '') {
     return this.fb.group({
-      addressType: [''],
+      addressType: [addressType],
       addressLine: [''],
       landmark: [''],
       district: [''],
@@ -171,7 +171,7 @@ export class CreateUserComponent {
     } = currentAddress.getRawValue();
 
     permanentAddress.patchValue({
-      addressType: this.parmanentAddressType,
+      addressType: 'PERMANENT',
       addressLine,
       landmark,
       district,
@@ -191,49 +191,13 @@ export class CreateUserComponent {
     }
   }
 
-onPermissionChange(event: any) {
-  this.addUserForm.get('permissions')?.setValue(event.value);
-
-  const permissions = this.addUserForm.get('permissions')?.value;
-  console.log('permissions : ', permissions);
-
-}
 
 
-  getUserRoleType(){
-    const service = this.addUserForm.get('service')?.value;
-    if (service === 'SCHOOL') {
-      this.userRoleList = [
-        { value: Constant.admin, name: 'ADMIN' },
-        { value: 'ACCOUNTANT', name: 'ACCOUNTANT' },
-        { value: 'TEACHER', name: 'TEACHER' },
-      ];
-      return;
-    }
-    if (service === 'DONATION') {
-      this.userRoleList = [
-        { value: Constant.admin, name: 'Admin' },
-        { value: Constant.teamLeader, name: 'Team Leader' },
-        { value: Constant.fundraisingOfficer, name: 'Fundraising Officer' },
-        { value: Constant.donorExecutive, name: 'Donor Executive' },
-      ];
-      return;
-    }
-
-    const roleType = this.loginUser?.roleType || this.cookieService.get('roleType');
-    if (roleType === Constant.mainAdmin) {
-      this.userRoleList = [{value: Constant.superAdmin, name: 'Superadmin'}, {value: Constant.admin, name: 'Admin'}, {value:Constant.teamLeader, name: 'Team Leader'}, { value: Constant.fundraisingOfficer, name: 'Fundrising Officer'}];
-
-    } else if (roleType === Constant.superAdmin) {
-      this.userRoleList = [{value: Constant.admin, name: 'Admin'}, {value:Constant.teamLeader, name: 'Team Leader'}, { value: Constant.fundraisingOfficer, name: 'Fundrising Officer'}, { value: Constant.donorExecutive, name: 'Donation Executive'}];
-
-    } else if (roleType === Constant.admin) {
-      this.userRoleList = [{value: Constant.teamLeader, name: 'Team Leader'}, { value: Constant.fundraisingOfficer, name: 'Fundrising Officer'}];
-    } else if (roleType === Constant.teamLeader) {
-      this.userRoleList = [{ value: Constant.fundraisingOfficer, name: 'Fundrising Officer'}];
-    } else {
-      this.userRoleList = [];
-    }
+  getUserRoleType(): void {
+    this.userRoleList = userRolesForService(
+      this.addUserForm.get('service')?.value,
+      this.loginUser?.roleType || this.cookieService.get('roleType')
+    );
   }
 
 
@@ -272,22 +236,9 @@ onPermissionChange(event: any) {
     { value: 'SALE_EXECUTIVE', name: 'SALE EXECUTIVE' },
   ];
 
-  get permissionsList(): data[] {
+  get permissionsList() {
     const service = this.addUserForm?.get('service')?.value;
-    return userPermissionsForService(service);
-  }
-
-  get allPermissionsSelected(): boolean {
-    const selected: string[] = this.addUserForm.get('permissions')?.value || [];
-    return this.permissionsList.length > 0
-      && this.permissionsList.every(permission => selected.includes(permission.value));
-  }
-
-  toggleAllPermissions(checked: boolean): void {
-    const control = this.addUserForm.get('permissions');
-    control?.setValue(checked ? this.permissionsList.map(permission => permission.value) : []);
-    control?.markAsDirty();
-    control?.markAsTouched();
+    return userPermissionsForService(service, this.isMainAdmin);
   }
 
   public isTeamLeaderFielsShow() {

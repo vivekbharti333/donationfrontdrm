@@ -1,7 +1,50 @@
 <section class="card camera-card attendance">
   <div class="card-body">
     <h1 class="screen-title"><i class="fas fa-user-check" aria-hidden="true"></i>Mark attendance</h1>
-    @if (!cameraReady && !photo && !message && !error) {
+    @if (canSelectUser) {
+      <div class="mb-3">
+        <label for="mark-user" class="form-label">Select user</label>
+        <select #userSelect id="mark-user" class="form-select"
+                [disabled]="opening || cameraReady || saving || userListState === 'loading'"
+                (change)="selectUser(userSelect.value)">
+          @for (user of users; track user[0]) {
+            <option [value]="user[0]" [selected]="user[0] === loginId">{{ user[1] }}</option>
+          }
+        </select>
+        @if (userListState === 'loading') {
+          <small role="status">Loading users...</small>
+        } @else if (userListState === 'error') {
+          <div role="alert">Could not load other users.
+            <button type="button" class="btn btn-link p-0" (click)="loadUsers()">Retry</button>
+          </div>
+        }
+      </div>
+    }
+    @if (error) {
+      <div class="attendance-error" role="alert">
+        <i class="fas fa-exclamation" aria-hidden="true"></i>
+        <div>
+          <h2>Attendance couldn’t be confirmed</h2>
+          <p>{{ error }}</p>
+        </div>
+      </div>
+    } @else if (punch) {
+      <div class="attendance-success" [class.already-complete]="punch === 'complete'" role="status" aria-atomic="true">
+        <i class="fas" [class.fa-check]="punch !== 'complete'" [class.fa-info]="punch === 'complete'" aria-hidden="true"></i>
+        <div>
+          @if (loginId !== currentLoginId) {
+            <h2>{{ punch === 'complete' ? 'Already punched out today' : punch === 'in' ? 'Punch-in recorded' : 'Punch-out recorded' }}</h2>
+            <p>{{ users.get(loginId) }}</p>
+          } @else if (punch === 'complete') {
+            <h2>Attendance complete for today</h2>
+            <p>You’ve already punched out. No further action is needed.</p>
+          } @else {
+            <h2>{{ punch === 'in' ? 'You’re punched in' : 'You’re punched out' }}</h2>
+            <p>{{ punch === 'in' ? 'Your start time has been recorded for today.' : 'Your end time has been recorded for today.' }}</p>
+          }
+        </div>
+      </div>
+    } @else if (!cameraReady && !photo && !message && !error) {
       <p>Follow one movement prompt, then look straight for your attendance photo.</p>
     }
     <div class="preview" [hidden]="!cameraReady" [style.--camera-ratio]="preview.videoWidth / preview.videoHeight || 1">
@@ -18,17 +61,16 @@
     } @else if (photo) {
       <img [src]="photo" alt="Attendance photo" class="photo mb-3">
       <button type="button" class="btn btn-primary" (click)="submit()" [disabled]="saving || opening">
-        {{ saving ? 'VerifyingΓÇª' : 'Mark attendance' }}
+        {{ saving ? 'Verifying...' : 'Mark attendance' }}
       </button>
       <button type="button" class="btn btn-outline-secondary" (click)="startCamera()"
               [disabled]="saving || opening">Retake photo</button>
-    } @else {
-      <button type="button" class="btn btn-primary" (click)="startCamera()" [disabled]="opening">
-        {{ opening ? 'Opening cameraΓÇª' : error ? 'Try again' : 'Start camera' }}
+    } @else if (punch !== 'complete') {
+      <button type="button" class="btn" [class.btn-primary]="!punch" [class.btn-outline-secondary]="!!punch" (click)="startCamera()" [disabled]="opening">
+        {{ opening ? 'Opening camera...' : error ? 'Try again' : 'Start camera' }}
       </button>
     }
 
     @if (message) { <p class="notice" role="status">{{ message }}</p> }
-    @if (error) { <p class="notice text-danger" role="alert">{{ error }}</p> }
   </div>
 </section>

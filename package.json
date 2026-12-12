@@ -4,6 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "face:tunnel": "ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:8000:127.0.0.1:8000",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",

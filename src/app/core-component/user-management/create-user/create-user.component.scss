@@ -1,45 +1,30 @@
-.selected-item {
-    background-color: yellow !important;
-  }
+@use '../user-form';
 
-.permanent-address-heading {
-  align-items: center;
+:host {
+  display: block;
+  container-type: inline-size;
+  --ink: #162c43;
+  --muted: #667589;
+  --line: #e1e7ee;
+  --orange: #ff9f43;
+}
+
+.user-header {
   display: flex;
-  gap: 12px;
-  justify-content: space-between;
-  width: 100%;
-}
-
-.permanent-address-heading h6 {
-  margin: 0;
-}
-
-.same-address-check {
   align-items: center;
-  display: inline-flex;
-  font-size: 13px;
-  font-weight: 600;
-  gap: 8px;
-  margin: 0;
-  user-select: none;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  h4 { font-size: 24px; font-weight: 750; color: var(--ink); margin: 0 0 5px; }
+  p { font-size: 14px; margin: 0; color: var(--muted); }
 }
 
-.same-address-check input {
-  accent-color: #ff6818;
-  cursor: pointer;
-  height: 17px;
-  width: 17px;
+.collapse-control {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  width: 36px;
+  height: 36px;
+  color: var(--muted);
 }
 
-.same-address-check span {
-  color: #344054;
-  cursor: pointer;
-}
-
-@media (max-width: 575px) {
-  .permanent-address-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-}
+@include user-form.fields;

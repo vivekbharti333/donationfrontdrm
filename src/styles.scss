@@ -247,7 +247,9 @@ body {
   background: #fff;
 }
 
-// The fee report supplies its own field border and height.
+// These forms draw the border and focus state on the select itself.
+.user-edit-dialog .user-editor mat-select.mat-mdc-select .mat-mdc-select-trigger,
+app-create-user .user-form mat-select.mat-mdc-select .mat-mdc-select-trigger,
 mat-select.fee-type-select.mat-mdc-select .mat-mdc-select-trigger {
   box-sizing: border-box;
   width: 100%;
@@ -2352,34 +2354,3 @@ body .mini-sidebar .sidebar .sidebar-menu>ul>li.submenu-open ul li a {
 @import './app/core-component/donation-management/report/fundrising-officer-report/fundrising-officer-report.component';
 
 // The permission panel is rendered in the CDK overlay, outside the component.
-.create-user-permissions-panel {
-  .permission-select-all {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    min-height: 48px;
-    margin: 0;
-    padding: 0 16px;
-    cursor: pointer;
-    font-size: 14px;
-    border-bottom: 1px solid #e9ecef;
-
-    input {
-      width: 18px;
-      height: 18px;
-      margin: 0;
-      accent-color: #FF9F43;
-      cursor: pointer;
-    }
-  }
-
-  mat-option mat-pseudo-checkbox.mat-pseudo-checkbox {
-    display: inline-block;
-  }
-
-  .mat-pseudo-checkbox-full.mat-pseudo-checkbox-checked,
-  .mat-pseudo-checkbox-full.mat-pseudo-checkbox-indeterminate {
-    background-color: #FF9F43;
-    border-color: transparent;
-  }
-}

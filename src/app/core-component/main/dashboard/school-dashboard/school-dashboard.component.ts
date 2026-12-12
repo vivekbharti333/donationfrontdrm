@@ -18,6 +18,8 @@ import {
   ApexGrid,
 } from 'ng-apexcharts';
 import { AuthenticationService } from 'src/app/auth/authentication.service';
+import { CookieService } from 'ngx-cookie-service';
+import { Constant } from 'src/app/core/constant/constants';
 
 export type ChartOptions = {
   series: ApexAxisChartSeries | ApexNonAxisChartSeries | any;
@@ -117,6 +119,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     ];
   }
   money(value: number | undefined): string {
+    if (!this.isSuperAdmin) return '00';
     return value == null ? '-' : new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(value));
   }
   ngOnInit(): void { this.loadDashboard(); }
@@ -259,10 +262,14 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   attendanceChart: Partial<ChartOptions>;
   feeChart: Partial<ChartOptions>;
 
+  readonly isSuperAdmin: boolean;
+
   constructor(
+    cookies: CookieService,
     private authentication: AuthenticationService, 
     private dashboardService: SchoolDashboardService) 
     {
+    this.isSuperAdmin = cookies.get('roleType') === Constant.superAdmin;
     this.updateMetrics();
     const loginUser: any = this.authentication.getLoginUser();
     if (loginUser && (loginUser.firstName || loginUser.name || loginUser.userName)) {

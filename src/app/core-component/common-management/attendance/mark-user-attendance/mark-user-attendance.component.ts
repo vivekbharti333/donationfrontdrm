@@ -1,9 +1,12 @@
-import { Component, DestroyRef, ElementRef, NgZone, OnDestroy, ViewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { FaceLandmarker, FaceLandmarkerResult } from '../face-detection.service';
 import { PresentationCheck } from '../presentation-check';
 import { LivenessDetectionService } from '../liveness-detection.service';
-import { finalize } from 'rxjs';
+import { finalize, timeout } from 'rxjs';
+import { CookieService } from 'ngx-cookie-service';
+import { Constant } from 'src/app/core/constant/constants';
+import { UserManagementService } from '../../../user-management/user-management.service';
 import { FaceDetectionService } from '../face-detection.service';
 import { AttendanceService } from '../attendance.service';
 import { faceQuality, headPose, matchesPose } from '../enroll-user-attendance/enrollment-frame';
@@ -14,9 +17,14 @@ import { faceQuality, headPose, matchesPose } from '../enroll-user-attendance/en
   templateUrl: './mark-user-attendance.component.html',
   styleUrl: './mark-user-attendance.component.scss',
 })
-export class MarkUserAttendanceComponent implements OnDestroy {
+export class MarkUserAttendanceComponent implements OnInit, OnDestroy {
   @ViewChild('preview', { static: true }) private preview!: ElementRef<HTMLVideoElement>;
 
+  readonly currentLoginId: string;
+  readonly canSelectUser: boolean;
+  readonly users = new Map<string, string>();
+  loginId: string;
+  userListState: 'loading' | 'ready' | 'error' = 'ready';
   photo = '';
   instruction = '';
   private challenge?: LivenessDetectionService;
@@ -27,6 +35,7 @@ export class MarkUserAttendanceComponent implements OnDestroy {
   opening = false;
   saving = false;
   message = '';
+  punch: 'in' | 'out' | 'complete' | null = null;
   error = '';
   feedback = '';
 
@@ -47,19 +56,69 @@ export class MarkUserAttendanceComponent implements OnDestroy {
     private readonly destroyRef: DestroyRef,
     private readonly zone: NgZone,
     private readonly detection: FaceDetectionService,
+    private readonly cookies: CookieService,
+    private readonly userManagement: UserManagementService,
   ) {
-
+    this.currentLoginId = cookies.get('loginId').trim();
+    this.loginId = this.currentLoginId;
+    this.canSelectUser = cookies.get('roleType') === Constant.superAdmin;
+    this.addUser(this.loginId, cookies.get('firstName'), cookies.get('lastName'));
     this.quality.width = 96;
     this.quality.height = 96;
+  }
+
+  ngOnInit(): void {
+    if (this.canSelectUser) this.loadUsers();
+  }
+
+  private addUser(loginId: string, firstName?: string, lastName?: string): void {
+    const name = [firstName, lastName].filter(Boolean).join(' ').trim();
+    this.users.set(loginId, name ? name + ' (' + loginId + ')' : loginId);
+  }
+
+  loadUsers(): void {
+    if (!this.canSelectUser) return;
+    this.userListState = 'loading';
+    const organization = this.cookies.get('superadminId');
+    this.userManagement.getUserDetailsList().pipe(
+      timeout(15000),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: response => {
+        const code = Number(response?.responseCode);
+        if (code === 200 && Array.isArray(response.listPayload)) {
+          for (const user of response.listPayload) {
+            if (!user?.loginId || (user.superadminId && user.superadminId !== organization)) continue;
+            this.addUser(user.loginId, user.firstName, user.lastName);
+          }
+        } else if (code !== 204) {
+          this.userListState = 'error';
+          return;
+        }
+        this.userListState = 'ready';
+      },
+      error: () => { this.userListState = 'error'; },
+    });
+  }
+
+  selectUser(loginId: string): void {
+    if (!this.canSelectUser || this.opening || this.cameraReady || this.saving ||
+        !this.users.has(loginId) || loginId === this.loginId) return;
+    this.loginId = loginId;
+    this.photo = '';
+    this.message = '';
+    this.error = '';
+    this.punch = null;
   }
 
   async startCamera(): Promise<void> {
     if (this.opening || this.stream || this.saving) return;
     this.error = '';
     this.message = '';
+    this.punch = null;
     this.photo = '';
     this.opening = true;
-    let failure = 'Could not open the camera. Allow camera access and use HTTPS or localhost.';
+    let failure = 'Allow camera access in your browser settings, then try again.';
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -83,7 +142,7 @@ export class MarkUserAttendanceComponent implements OnDestroy {
         return;
       }
       this.detector = detector;
-      failure = 'Could not load the anti-spoofing model. Attendance capture is unavailable.';
+      failure = 'The live face check couldn’t load. Check your connection and try again.';
       const presentation = await PresentationCheck.open();
       if (this.destroyed || this.stream !== stream) {
         await presentation.close();
@@ -175,7 +234,7 @@ export class MarkUserAttendanceComponent implements OnDestroy {
             if (!live) {
               this.zone.run(() => {
                 this.stopCamera();
-                this.error = 'Could not confirm a live face. Start again in even lighting.';
+                this.error = 'We couldn’t verify a live face. Try again in even lighting and follow the movement prompt.';
               });
               return;
             }
@@ -250,19 +309,34 @@ export class MarkUserAttendanceComponent implements OnDestroy {
     this.saving = true;
     this.error = '';
     this.message = '';
-    this.attendance.markAttendance(this.photo).pipe(
+    this.attendance.markAttendance(this.photo, this.loginId).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => { this.saving = false; }),
     ).subscribe({
       next: response => {
         const result = response.payload;
         if (response.responseCode !== 200 || result?.respCode !== 200 || result.status !== 'MATCH') {
-          this.error = result?.respMesg || response.responseMessage || 'Attendance could not be marked.';
-          if (result?.status === 'NOT_MATCH') this.photo = '';
+          if (result?.status === 'NOT_MATCH') {
+            this.photo = '';
+            this.error = 'Your photo didn’t match your enrolled face. Face the camera in even lighting and try again.';
+          } else {
+            const reason = result?.respMesg || response.responseMessage;
+            this.error = !reason || reason === 'SUCCESS' || reason === 'Attendance verification failed'
+              ? 'We couldn’t confirm your attendance. Check your attendance record before trying again.'
+              : reason;
+          }
           return;
         }
         this.photo = '';
-        this.message = result.respMesg || 'Attendance marked successfully.';
+        if (result.respMesg === 'Punch-in marked successfully') {
+          this.punch = 'in';
+        } else if (result.respMesg === 'Punch-out marked successfully') {
+          this.punch = 'out';
+        } else if (result.respMesg === 'Punch-out is already marked for today') {
+          this.punch = 'complete';
+        } else {
+          this.message = result.respMesg || 'Attendance marked successfully.';
+        }
       },
       error: () => {
         this.error = 'Could not confirm attendance. Check your attendance record before submitting again.';
