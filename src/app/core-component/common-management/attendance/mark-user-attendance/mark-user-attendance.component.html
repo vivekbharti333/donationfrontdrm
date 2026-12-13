@@ -47,9 +47,24 @@
     } @else if (!cameraReady && !photo && !message && !error) {
       <p>Follow one movement prompt, then look straight for your attendance photo.</p>
     }
-    <div class="preview" [hidden]="!cameraReady" [style.--camera-ratio]="preview.videoWidth / preview.videoHeight || 1">
-      <video #preview muted playsinline aria-label="Camera preview"></video>
-      <span class="guide" aria-hidden="true"></span>
+    <div class="preview" [hidden]="!cameraReady" [attr.data-state]="guideState"
+         [style.--camera-ratio]="preview.videoWidth / preview.videoHeight || 1">
+      <div class="camera-image">
+        <video #preview muted playsinline aria-label="Camera preview"></video>
+        <span class="guide" aria-hidden="true"></span>
+        <span class="viewfinder" aria-hidden="true"></span>
+      </div>
+      <div class="camera-status">
+        <span class="state-label">
+          @switch (guideState) {
+            @case ('checking') { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Checking photo }
+            @case ('hold') { <i class="fas fa-camera" aria-hidden="true"></i> Hold still }
+            @case ('movement') { <i class="fas fa-check-circle" aria-hidden="true"></i> Face detected }
+            @default { <i class="fas fa-crosshairs" aria-hidden="true"></i> Adjust position }
+          }
+        </span>
+        <span>{{ guideState === 'hold' || guideState === 'checking' ? 'Attendance photo' : 'Movement check' }}</span>
+      </div>
     </div>
 
     @if (cameraReady) {

@@ -36,14 +36,30 @@ export class LivenessDetectionService {
   }
 
   get enrollmentInstruction(): string {
-    const movement = { blink: 'close both eyes briefly', smile: 'smile', left: 'turn your head left',
-      right: 'turn your head right', up: 'lift your chin', down: 'lower your chin' }[this.steps[this.step]];
-    return `Movement ${this.step + 1} of ${this.steps.length}: Face forward, ${movement}, then face forward and relax.`;
+    if (this.step === this.steps.length) return '';
+    const action = { blink: 'Close both eyes for half a second.', smile: 'Smile and hold it.',
+      left: 'Turn your head left.', right: 'Turn your head right.',
+      up: 'Lift your chin.', down: 'Lower your chin.' }[this.steps[this.step]];
+    const prompt = this.phase === 'action' ? action : this.phase === 'return'
+      ? 'Movement detected. Face forward and relax.' : this.instruction;
+    return `Movement ${this.step + 1} of ${this.steps.length}: ${prompt}`;
   }
 
-  interruptMovement(): void {
+  interruptMovement(now: number, singleFaceVisible: boolean): void {
     this.frames = 0;
-    this.phase = 'neutral';
+    // A short quality dip must never count as evidence or erase a confirmed phase.
+    if (!singleFaceVisible || now - this.last > 300) this.phase = 'neutral';
+  }
+
+  enrollmentHint(frame: MovementFrame): string {
+    const action = this.phase === 'action' ? this.steps[this.step] : undefined;
+    if (action !== 'left' && action !== 'right' && Math.abs(frame.yaw) >= (action === 'up' || action === 'down' ? 12 : 10))
+      return 'Center your nose between the sides of the oval.';
+    if (action !== 'up' && action !== 'down' && Math.abs(frame.pitch) >= (action === 'left' || action === 'right' ? 12 : 10))
+      return frame.pitch > 0 ? 'Raise your chin a little.' : 'Lower your chin a little.';
+    if (!action && Math.max(frame.blinkLeft, frame.blinkRight) >= 0.25) return 'Open both eyes.';
+    if (!action && Math.max(frame.smileLeft, frame.smileRight) >= 0.25) return 'Relax your smile.';
+    return 'Face detected. Lighting and sharpness look good.';
   }
 
   get instruction(): string {

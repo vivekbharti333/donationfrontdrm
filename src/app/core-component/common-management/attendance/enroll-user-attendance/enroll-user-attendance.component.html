@@ -45,17 +45,35 @@
       <progress id="enrollment-progress" [value]="photos.length" [max]="angles.length"></progress>
     }
 
-    <div class="preview" [hidden]="!cameraReady" [style.--camera-ratio]="preview.videoWidth / preview.videoHeight || 1">
-      <video #preview muted playsinline aria-label="Camera preview"></video>
-      <span class="guide" aria-hidden="true"></span>
+    <div class="preview" [hidden]="!cameraReady" [attr.data-state]="guideState"
+         [style.--camera-ratio]="preview.videoWidth / preview.videoHeight || 1">
+      <div class="camera-image">
+        <video #preview muted playsinline aria-label="Camera preview"></video>
+        <span class="guide" aria-hidden="true"></span>
+        <span class="viewfinder" aria-hidden="true"></span>
+      </div>
+      <div class="camera-status">
+        <span class="state-label">
+          @switch (guideState) {
+            @case ('hold') { <i class="fas fa-camera" aria-hidden="true"></i> Hold still }
+            @case ('movement') { <i class="fas fa-check-circle" aria-hidden="true"></i> Face detected }
+            @default { <i class="fas fa-crosshairs" aria-hidden="true"></i> Adjust position }
+          }
+        </span>
+        <span>{{ challengeInstruction ? 'Movement check' : poseLabels[photos.length] + ' photo' }}</span>
+      </div>
     </div>
 
     @if (cameraReady && photos.length < angles.length) {
       <div class="prompt">
         <p class="instruction" aria-live="polite" aria-atomic="true">
-        {{ challengeInstruction || angles[photos.length] }}
-      </p>
+          {{ challengeInstruction || angles[photos.length] }}
+        </p>
         <p class="feedback" role="status">{{ feedback }}</p>
+        <details #details (toggle)="showDiagnostics = details.open">
+          <summary>Camera diagnostics</summary>
+          <small>{{ diagnostics }}</small>
+        </details>
       </div>
       <button type="button" class="btn btn-outline-secondary" (click)="stopCamera()">Stop camera</button>
     }

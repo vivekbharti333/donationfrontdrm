@@ -25,7 +25,7 @@ export function matchesPose(pose: HeadPose, target: Pick<HeadPose, 'yaw' | 'pitc
     && Math.abs(pose.pitch - target.pitch) <= 10;
 }
 
-export function faceQuality({ data, width, height }: ImageData): string {
+export function faceQuality({ data, width, height }: ImageData, diagnostics?: { sharpness?: number }): string {
   const gray = new Float32Array(width * height);
   let total = 0;
   let dark = 0;
@@ -54,5 +54,6 @@ export function faceQuality({ data, width, height }: ImageData): string {
     }
   }
   const variance = squares / count - (sum / count) ** 2;
+  if (diagnostics) diagnostics.sharpness = variance;
   return variance < 45 ? 'The image is blurry. Keep still and check the camera lens.' : '';
 }

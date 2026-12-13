@@ -32,6 +32,7 @@ export class MarkUserAttendanceComponent implements OnInit, OnDestroy {
   private pendingFeedback = '';
   private feedbackSince = 0;
   cameraReady = false;
+  guideState: 'align' | 'movement' | 'hold' | 'checking' = 'align';
   opening = false;
   saving = false;
   message = '';
@@ -211,24 +212,35 @@ export class MarkUserAttendanceComponent implements OnInit, OnDestroy {
           });
           return;
         }
+        if (frame && Math.abs(frame.roll) > 12) problem = 'Keep your head upright.';
+        if (status === 'passed' && frame && !matchesPose(frame, {yaw: 0, pitch: 0})) {
+          problem = 'Look straight at the camera.';
+        }
+        const state = problem || !frame ? 'align' : status === 'passed' ? 'hold' : 'movement';
         const instruction = status === 'passed' ? 'Look straight and hold still for your photo.'
           : this.challenge?.instruction ?? 'Center your face inside the oval.';
-        if (instruction !== this.instruction) this.zone.run(() => { this.instruction = instruction; });
+        if (instruction !== this.instruction || state !== this.guideState) this.zone.run(() => {
+          this.instruction = instruction;
+          this.guideState = state;
+          this.feedback = '';
+        });
         if (status !== 'passed') {
           this.validSince = undefined;
           this.setFeedback(problem);
           this.animationFrame = requestAnimationFrame(this.analyzeFrame);
           return;
         }
-        if (!problem && (!matrix || !matchesPose(headPose(matrix), {yaw: 0, pitch: 0}))) {
-          problem = 'Look straight at the camera.';
-        }
-        if (problem) {
+        if (problem || !frame) {
           this.validSince = undefined;
           this.setFeedback(problem);
         } else {
           this.validSince ??= now;
           if (now - this.validSince >= 500 && !document.hidden) {
+            this.zone.run(() => {
+              this.guideState = 'checking';
+              this.instruction = 'Verifying a live face…';
+              this.feedback = '';
+            });
             const live = await presentation.accepts(this.frame, result.faceLandmarks[0]);
             if (this.presentation !== presentation) return;
             if (!live) {
@@ -266,7 +278,7 @@ export class MarkUserAttendanceComponent implements OnInit, OnDestroy {
       this.pendingFeedback = feedback;
       this.feedbackSince = now;
     }
-    if (feedback !== this.feedback && now - this.feedbackSince >= 450) {
+    if (feedback !== this.feedback && now - this.feedbackSince >= 150) {
       this.zone.run(() => { this.feedback = feedback; });
     }
   }
@@ -359,6 +371,7 @@ export class MarkUserAttendanceComponent implements OnInit, OnDestroy {
     this.stream = undefined;
     if (this.preview) this.preview.nativeElement.srcObject = null;
     this.cameraReady = false;
+    this.guideState = 'align';
     this.validSince = undefined;
     this.lastFrameAt = undefined;
     this.lastVideoTime = undefined;

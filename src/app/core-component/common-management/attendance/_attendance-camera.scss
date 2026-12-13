@@ -35,28 +35,75 @@
   margin-inline: auto;
   width: min(100%, calc(45vh * var(--camera-ratio, 1)));
   width: min(100%, calc(45svh * var(--camera-ratio, 1)));
-  border-radius: .85rem;
-  background: #171717;
+  --accent: #ffb76b;
+  background: #142136;
+  border-radius: 1.15rem;
+  box-shadow: 0 .35rem 1rem rgba(17, 32, 54, .14);
+
+  &[data-state='movement'], &[data-state='checking'] { --accent: #a6e3ff; }
+  &[data-state='hold'] { --accent: #68f2bc; }
 
   video { display: block; width: 100%; transform: scaleX(-1); }
 }
 .guide {
   position: absolute;
   inset: 5% 16%;
-  border: 2px solid white;
   border-radius: 50%;
-  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .24);
   pointer-events: none;
+  border: 3px solid var(--accent);
+  box-shadow: 0 0 0 100vmax rgba(7, 17, 34, .55),
+              inset 0 0 0 1px rgba(0, 0, 0, .28);
+  transition: border-color .15s ease;
 }
+.camera-image {
+  position: relative;
+  overflow: hidden;
+}
+
+.viewfinder {
+  position: absolute;
+  inset: clamp(.65rem, 3%, 1rem);
+  pointer-events: none;
+  --line: linear-gradient(var(--accent), var(--accent));
+  background:
+    var(--line) left top, var(--line) right top,
+    var(--line) left bottom, var(--line) right bottom,
+    var(--line) left top, var(--line) right top,
+    var(--line) left bottom, var(--line) right bottom;
+  background-size: 1rem 2px, 1rem 2px, 1rem 2px, 1rem 2px,
+                   2px 1rem, 2px 1rem, 2px 1rem, 2px 1rem;
+  background-repeat: no-repeat;
+}
+
+.camera-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem .5rem;
+  padding: .65rem .85rem;
+  color: #e3eaf4;
+  font-size: .82rem;
+  line-height: 1.4;
+
+  .state-label {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    color: var(--accent);
+    font-weight: 600;
+  }
+}
+
 .prompt {
   margin: .85rem 0;
   padding: .75rem 1rem;
-  border-inline-start: .2rem solid #d86b21;
+  text-align: center;
   background: var(--bs-tertiary-bg, #f8f9fa);
-  border-radius: .4rem;
+  border-radius: .85rem;
 }
 .instruction { font-size: 1.05rem; font-weight: 600; line-height: 1.45; margin: 0; }
-.feedback { min-height: 1.5em; line-height: 1.5; margin: .2rem 0 0; }
+.feedback { font-size: .92rem; min-height: 1.5em; line-height: 1.5; margin: .2rem 0 0; }
 .attendance-success, .attendance-error {
   display: flex;
   gap: .85rem;

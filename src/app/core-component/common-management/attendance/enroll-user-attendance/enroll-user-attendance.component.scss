@@ -1,5 +1,10 @@
 @use '../attendance-camera';
 
+.prompt {
+  details { margin-top: .5rem; font-size: .85rem; }
+  summary { cursor: pointer; color: var(--bs-secondary-color, #526175); }
+}
+
 progress {
   display: block;
   width: 100%;

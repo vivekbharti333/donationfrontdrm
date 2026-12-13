@@ -9,6 +9,30 @@ describe('LivenessDetectionService', () => {
     expect(attempt.update(neutral, 2000)).toBe('expired');
   });
 
+  it('prompts for a relaxed face before asking for a movement', () => {
+    const attempt = new LivenessDetectionService(0);
+    const smiling = { ...neutral, smileLeft: 0.9, smileRight: 0.9 };
+    attempt.update(smiling, 100);
+    attempt.update(smiling, 200);
+    expect(attempt.enrollmentInstruction).toContain('relax your mouth');
+    expect(attempt.enrollmentHint(smiling)).toBe('Relax your smile.');
+    attempt.update(neutral, 300);
+    attempt.update(neutral, 400);
+    expect(attempt.enrollmentInstruction).not.toContain('relax your mouth');
+    attempt.interruptMovement(500, true);
+    expect(attempt.enrollmentInstruction).not.toContain('relax your mouth');
+    attempt.interruptMovement(600, false);
+    expect(attempt.enrollmentInstruction).toContain('relax your mouth');
+  });
+
+  it('requires neutral again after a sustained quality problem', () => {
+    const attempt = new LivenessDetectionService(0);
+    attempt.update(neutral, 100);
+    attempt.update(neutral, 200);
+    attempt.interruptMovement(550, true);
+    expect(attempt.enrollmentInstruction).toContain('relax your mouth');
+  });
+
   it('requires movement and return to neutral for each randomized instruction', () => {
     const attempt = new LivenessDetectionService(0);
     const movements = new Map([
@@ -24,9 +48,14 @@ describe('LivenessDetectionService', () => {
       const action = movements.get(attempt.instruction)!;
       expect(action).toBeDefined();
       expect(attempt.update(action, ms += 60)).toBe('pending');
+      attempt.interruptMovement(ms += 60, true);
       expect(attempt.update(action, ms += 60)).toBe('pending');
+      expect(attempt.enrollmentInstruction).not.toContain('Movement detected');
+      expect(attempt.update(action, ms += 60)).toBe('pending');
+      expect(attempt.enrollmentInstruction).toContain('Movement detected');
       expect(attempt.update(neutral, ms += 60)).toBe('pending');
       expect(attempt.update(neutral, ms += 60)).toBe(index === 3 ? 'passed' : 'pending');
     }
+    expect(attempt.enrollmentInstruction).toBe('');
   });
 });
