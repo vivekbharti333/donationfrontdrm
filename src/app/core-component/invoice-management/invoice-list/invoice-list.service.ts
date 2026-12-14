@@ -19,6 +19,8 @@ export interface InvoiceItem {
 }
 
 export interface InvoiceListEntry {
+  invoiceId?: number;
+  id?: number;
   invoiceNumber: string;
   customerName: string;
   customerPhone?: string;
@@ -38,8 +40,21 @@ export interface InvoiceListEntry {
   paymentMode?: string;
   transactionId?: string;
   paymentStatus?: string;
+  paymentDate?: string | number | null;
   invoiceStatus?: string;
+  status?: string;
   items: InvoiceItem[];
+}
+
+export interface InvoicePaymentUpdate {
+  invoiceId: number;
+  paymentStatus: 'PAID' | 'UNPAID';
+  paymentDate: string | null;
+}
+
+interface InvoiceActionResponse {
+  responseCode: number;
+  responseMessage?: string;
 }
 
 export interface InvoiceListResponse {
@@ -51,6 +66,20 @@ export interface InvoiceListResponse {
 @Injectable({ providedIn: 'root' })
 export class InvoiceListService {
   constructor(private http: HttpClient, private authenticationService: AuthenticationService) {}
+
+  updateInvoicePaymentStatus(payload: InvoicePaymentUpdate): Observable<InvoiceActionResponse> {
+    return this.http.post<InvoiceActionResponse>(
+      `${Constant.Site_Url}updateInvoicePaymentStatus`,
+      { payload }
+    );
+  }
+
+  cancelInvoice(invoiceId: number): Observable<InvoiceActionResponse> {
+    return this.http.post<InvoiceActionResponse>(
+      `${Constant.Site_Url}cancelInvoice`,
+      { payload: { invoiceId, status: 'CANCELLED' } }
+    );
+  }
 
   downloadInvoice(invoiceNumber: string): Observable<Blob> {
     const superadminId = this.authenticationService.getLoginUser()?.superadminId;

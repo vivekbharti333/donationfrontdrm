@@ -265,7 +265,7 @@ export class EnrollUserAttendanceComponent implements OnInit, OnDestroy {
           this.movementsComplete = false;
         }
         if (!this.movementsComplete && !this.challenge && !problem && matrix) {
-          this.challenge = new LivenessDetectionService(now, 20000, 2, 1000);
+          this.challenge = new LivenessDetectionService(now, 20000, 2, 1000, 1);
         }
         let hint = '';
         if (!this.movementsComplete && this.challenge) {

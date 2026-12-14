@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, TemplateRef } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MessageService } from 'primeng/api';
 import { finalize, Subject, takeUntil } from 'rxjs';
 import { Constant } from 'src/app/core/constant/constants';
 import { InvoiceListEntry, InvoiceListService } from './invoice-list.service';
@@ -7,7 +8,8 @@ import { InvoiceListEntry, InvoiceListService } from './invoice-list.service';
 @Component({
   selector: 'app-invoice-list',
   templateUrl: './invoice-list.component.html',
-  styleUrl: './invoice-list.component.scss'
+  styleUrl: './invoice-list.component.scss',
+  providers: [MessageService]
 })
 export class InvoiceListComponent implements OnInit, OnDestroy {
   invoices: InvoiceListEntry[] = [];
@@ -20,11 +22,19 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   currentPage = 1;
   readonly pageSize = 10;
   private invoiceDialog?: MatDialogRef<unknown>;
+  private paymentDialog?: MatDialogRef<unknown>;
+  private cancelDialog?: MatDialogRef<unknown>;
+  isCancellingInvoice = false;
+  paymentStatus: 'PAID' | 'UNPAID' = 'UNPAID';
+  paymentDate = '';
+  paymentError = '';
+  isSavingPayment = false;
   private readonly destroyed = new Subject<void>();
 
   constructor(
     private invoiceListService: InvoiceListService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private messageService: MessageService
   ) {}
 
   downloadInvoice(invoice: InvoiceListEntry): void {
@@ -66,6 +76,125 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
       maxWidth: '96vw',
       maxHeight: '92vh',
       ariaLabelledBy: 'invoice-dialog-title'
+    });
+  }
+
+  openPaymentUpdate(template: TemplateRef<unknown>, invoice: InvoiceListEntry): void {
+    if (this.isInvoiceCancelled(invoice)) return;
+    this.paymentStatus = invoice.paymentStatus === 'PAID' ? 'PAID' : 'UNPAID';
+    const now = new Date();
+    const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+    this.paymentDate = localTime.toISOString().slice(0, 16);
+    this.paymentError = (invoice.invoiceId ?? invoice.id) ? '' : 'This invoice is missing its ID.';
+    this.paymentDialog = this.dialog.open(template, {
+      data: invoice,
+      width: '420px',
+      maxWidth: '96vw',
+      ariaLabelledBy: 'invoice-payment-dialog-title'
+    });
+  }
+
+  isInvoiceCancelled(invoice: InvoiceListEntry): boolean {
+    return invoice.status === 'CANCELLED' || invoice.invoiceStatus === 'CANCELLED';
+  }
+
+  openCancelInvoice(template: TemplateRef<unknown>, invoice: InvoiceListEntry): void {
+    if (!(invoice.invoiceId ?? invoice.id) || this.isInvoiceCancelled(invoice)) return;
+    this.cancelDialog = this.dialog.open(template, {
+      data: invoice,
+      width: '420px',
+      maxWidth: '96vw',
+      autoFocus: '#keep-invoice-button',
+      ariaLabelledBy: 'cancel-invoice-title',
+      ariaDescribedBy: 'cancel-invoice-warning'
+    });
+  }
+
+  confirmCancelInvoice(invoice: InvoiceListEntry): void {
+    const invoiceId = invoice.invoiceId ?? invoice.id;
+    if (!invoiceId || this.isCancellingInvoice || this.isInvoiceCancelled(invoice)) return;
+
+    this.isCancellingInvoice = true;
+    const dialog = this.cancelDialog;
+    if (dialog) dialog.disableClose = true;
+    this.invoiceListService.cancelInvoice(invoiceId).pipe(
+      takeUntil(this.destroyed),
+      finalize(() => {
+        this.isCancellingInvoice = false;
+        if (dialog) dialog.disableClose = false;
+      })
+    ).subscribe({
+      next: response => {
+        if (Number(response?.responseCode) !== Constant.SUCCESS_CODE) {
+          this.messageService.add({
+            severity: 'error', summary: 'Error',
+            detail: response?.responseMessage || 'Unable to cancel invoice.'
+          });
+          return;
+        }
+        invoice.status = 'CANCELLED';
+        dialog?.close();
+        this.messageService.add({
+          severity: 'success', summary: 'Invoice cancelled',
+          detail: response?.responseMessage || 'The invoice was cancelled.'
+        });
+      },
+      error: error => {
+        this.messageService.add({
+          severity: 'error', summary: 'Error',
+          detail: error.error?.responseMessage || 'Unable to cancel invoice. Please try again.'
+        });
+      }
+    });
+  }
+
+  savePaymentUpdate(invoice: InvoiceListEntry): void {
+    const invoiceId = invoice.invoiceId ?? invoice.id;
+    if (!invoiceId || this.isSavingPayment || (this.paymentStatus === 'PAID' && !this.paymentDate)) return;
+
+    const paymentStatus = this.paymentStatus;
+    const paymentDate = paymentStatus === 'PAID' ? new Date(this.paymentDate).toJSON() : null;
+    if (paymentStatus === 'PAID' && paymentDate === null) {
+      this.paymentError = 'Enter a valid payment date and time.';
+      return;
+    }
+    this.paymentError = '';
+    this.isSavingPayment = true;
+    const dialog = this.paymentDialog;
+    if (dialog) dialog.disableClose = true;
+    this.invoiceListService.updateInvoicePaymentStatus({ invoiceId, paymentStatus, paymentDate }).pipe(
+      takeUntil(this.destroyed),
+      finalize(() => {
+        this.isSavingPayment = false;
+        if (dialog) dialog.disableClose = false;
+      })
+    ).subscribe({
+      next: response => {
+        if (Number(response?.responseCode) !== Constant.SUCCESS_CODE) {
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: response?.responseMessage || 'Unable to update payment.'
+          });
+          return;
+        }
+        invoice.paymentStatus = paymentStatus;
+        invoice.paymentDate = paymentDate;
+        this.currentPage = Math.min(this.currentPage, Math.max(1, this.totalPages));
+        dialog?.close();
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Success',
+          detail: response?.responseMessage || 'Payment updated.'
+        });
+      },
+      error: error => {
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: error.error?.responseMessage || 'Unable to update payment. Please try again.'
+        });
+      }
     });
   }
 
@@ -136,6 +265,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.invoiceDialog?.close();
+    this.paymentDialog?.close();
+    this.cancelDialog?.close();
     this.destroyed.next();
     this.destroyed.complete();
   }

@@ -303,14 +303,16 @@
                 <small role="alert">Select a role.</small>
               }
             </div>
-            <div>
-              <label id="edit-leader">Team leader</label>
-              <mat-select aria-labelledby="edit-leader" formControlName="createdBy" placeholder="Select team leader">
-                @for (leader of userList; track $index) {
-                  <mat-option [value]="leader.loginId">{{ leader.firstName }} {{ leader.lastName }}</mat-option>
-                }
-              </mat-select>
-            </div>
+            @if (loginUser?.service === 'DONATION') {
+              <div>
+                <label id="edit-leader">Team leader</label>
+                <mat-select aria-labelledby="edit-leader" formControlName="createdBy" placeholder="Select team leader">
+                  @for (leader of userList; track $index) {
+                    <mat-option [value]="leader.loginId">{{ leader.firstName }} {{ leader.lastName }}</mat-option>
+                  }
+                </mat-select>
+              </div>
+            }
             <div>
               <label>Permissions *</label>
               <app-permission-picker [control]="editUserForm.get('permissions')" [options]="permissionsList"></app-permission-picker>

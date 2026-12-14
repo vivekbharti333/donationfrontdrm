@@ -218,7 +218,7 @@ export class MarkUserAttendanceComponent implements OnInit, OnDestroy {
         }
         const state = problem || !frame ? 'align' : status === 'passed' ? 'hold' : 'movement';
         const instruction = status === 'passed' ? 'Look straight and hold still for your photo.'
-          : this.challenge?.instruction ?? 'Center your face inside the oval.';
+          : this.challenge?.enrollmentInstruction ?? 'Center your face inside the oval.';
         if (instruction !== this.instruction || state !== this.guideState) this.zone.run(() => {
           this.instruction = instruction;
           this.guideState = state;

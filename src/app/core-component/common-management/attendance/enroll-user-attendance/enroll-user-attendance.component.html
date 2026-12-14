@@ -39,7 +39,7 @@
       </div>
     } @else {
       @if (!cameraReady && !photos.length && !message) {
-        <p>Face the light and center your face in the oval. Follow the movement prompts, then hold each pose while the camera takes five photos.</p>
+        <p>Center your face in the oval with light facing you. Complete one movement check, then follow the prompts for five automatic photos.</p>
       }
       <label for="enrollment-progress">{{ photos.length }} of {{ angles.length }} photos captured</label>
       <progress id="enrollment-progress" [value]="photos.length" [max]="angles.length"></progress>

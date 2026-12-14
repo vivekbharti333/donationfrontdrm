@@ -1,8 +1,8 @@
+<p-toast [baseZIndex]="2000"></p-toast>
 <div class="invoice-list">
   <header class="page-header invoice-page-header">
     <div class="page-title">
-      <h4>Invoice List</h4>
-      <h6>Manage invoices and payment status</h6>
+      <h4 id="invoice-list-title">Invoices</h4>
     </div>
     <a class="create-invoice-button" routerLink="../generate-invoice"><i class="feather icon-plus" aria-hidden="true"></i> Create Invoice</a>
   </header>
@@ -10,19 +10,14 @@
   <section class="card invoice-list-card" aria-labelledby="invoice-list-title">
     <div class="card-body invoice-workspace">
       <div class="invoice-workspace-heading">
-        <div>
-          <span class="invoice-eyebrow">Invoice management</span>
-          <h5 id="invoice-list-title">Your invoices</h5>
-          <p>Find an invoice, check its payment, and view its items.</p>
-        </div>
         <div class="invoice-heading-actions">
           <label class="invoice-search" for="invoice-search">
             <i class="feather icon-search" aria-hidden="true"></i>
-            <input id="invoice-search" type="search" class="form-control" placeholder="Search number, customer, phone…"
+            <input id="invoice-search" type="search" class="form-control" placeholder="Search number, customer, or phone"
               [(ngModel)]="search" (ngModelChange)="currentPage = 1" [disabled]="isLoading">
             <span class="visually-hidden">Search invoices</span>
           </label>
-          <span class="invoice-count" *ngIf="!isLoading"><strong>{{ filteredInvoices.length }}</strong> {{ filteredInvoices.length === 1 ? 'record' : 'records' }}</span>
+          <span class="invoice-count" *ngIf="!isLoading && !loadError" aria-live="polite"><strong>{{ filteredInvoices.length }}</strong> {{ filteredInvoices.length === 1 ? 'record' : 'records' }}</span>
           <button type="button" class="invoice-refresh" (click)="loadInvoices()" [disabled]="isLoading" aria-label="Refresh invoices" title="Refresh invoices"><i class="feather icon-refresh-cw" aria-hidden="true"></i></button>
         </div>
       </div>
@@ -47,18 +42,18 @@
         <ng-container *ngIf="filteredInvoices.length">
           <div class="invoice-desktop-table table-responsive">
             <table class="table invoice-table">
-              <thead><tr><th scope="col">Invoice number</th><th scope="col">Customer</th><th scope="col">Invoice date</th><th scope="col">Due date</th><th scope="col" class="text-end">Total amount</th><th scope="col" class="text-center">Item</th><th scope="col">Payment</th><th scope="col">Invoice status</th><th scope="col" class="text-center">Action</th></tr></thead>
+              <thead><tr><th scope="col">Invoice number</th><th scope="col">Customer</th><th scope="col">Invoice date</th><th scope="col">Due date</th><th scope="col" class="text-end">Total amount</th><th scope="col" class="text-center">Items</th><th scope="col">Payment</th><th scope="col">Invoice status</th><th scope="col" class="text-center">Action</th></tr></thead>
               <tbody>
                 <tr *ngFor="let invoice of pagedInvoices">
                   <td><strong class="invoice-number">{{ invoice.invoiceNumber }}</strong></td>
                   <td><strong class="invoice-customer">{{ invoice.customerName || '—' }}</strong><small *ngIf="invoice.customerPhone">{{ invoice.customerPhone }}</small></td>
                   <td>{{ invoice.invoiceDate ? (invoice.invoiceDate | date:'dd MMM yyyy') : '—' }}</td>
-                  <td>{{ invoice.dueDate ? (invoice.dueDate | date:'dd MMM yyyy') : '—' }}</td>
+                  <td>{{ invoice.dueDate ? (invoice.dueDate | date:'dd MMM yyyy') : '—' }}<small class="invoice-paid-date" *ngIf="invoice.paymentStatus === 'PAID' && invoice.paymentDate">Paid on {{ invoice.paymentDate | date:'dd MMM yyyy' }}</small></td>
                   <td class="text-end"><strong class="invoice-amount">₹{{ invoice.totalAmount | number:'1.2-2' }}</strong></td>
                   <td class="text-center">{{ (invoice.items || []).length }}</td>
                   <td><span class="invoice-badge" [class.is-paid]="invoice.paymentStatus === 'PAID'" [class.is-unpaid]="invoice.paymentStatus === 'UNPAID'">{{ invoice.paymentStatus || '—' }}</span></td>
-                  <td><span class="invoice-status">{{ invoice.invoiceStatus || '—' }}</span></td>
-                  <td class="text-center"><div class="invoice-row-actions"><button type="button" class="invoice-view-button" aria-haspopup="dialog" [attr.aria-label]="'View invoice ' + invoice.invoiceNumber" (click)="openInvoice(invoiceDialog, invoice)"><i class="feather icon-eye" aria-hidden="true"></i></button><button type="button" class="invoice-view-button" title="Download invoice" [attr.aria-label]="'Download invoice ' + invoice.invoiceNumber" [disabled]="!invoice.invoiceNumber || downloadingInvoices.has(invoice.invoiceNumber)" (click)="downloadInvoice(invoice)"><i class="feather icon-download" aria-hidden="true"></i></button></div></td>
+                  <td><span class="invoice-status" [class.is-cancelled]="isInvoiceCancelled(invoice)">{{ isInvoiceCancelled(invoice) ? 'Cancelled' : invoice.invoiceStatus || '—' }}</span></td>
+                  <td class="text-center"><div class="invoice-row-actions"><button type="button" class="invoice-view-button" matTooltip="View invoice" matTooltipPosition="above" aria-haspopup="dialog" [attr.aria-label]="'View invoice ' + invoice.invoiceNumber" (click)="openInvoice(invoiceDialog, invoice)"><i class="feather icon-eye" aria-hidden="true"></i></button><button type="button" class="invoice-view-button" matTooltip="Download invoice" matTooltipPosition="above" [attr.aria-label]="'Download invoice ' + invoice.invoiceNumber" [disabled]="!invoice.invoiceNumber || downloadingInvoices.has(invoice.invoiceNumber)" (click)="downloadInvoice(invoice)"><i class="feather icon-download" aria-hidden="true"></i></button><button type="button" class="invoice-view-button" matTooltip="Update payment" matTooltipPosition="above" aria-haspopup="dialog" [attr.aria-label]="'Update payment for invoice ' + invoice.invoiceNumber" [disabled]="isInvoiceCancelled(invoice)" (click)="openPaymentUpdate(paymentUpdateDialog, invoice)"><i class="feather icon-credit-card" aria-hidden="true"></i></button><button type="button" class="invoice-view-button invoice-cancel-button" matTooltip="Cancel invoice" matTooltipPosition="above" aria-haspopup="dialog" [attr.aria-label]="'Cancel invoice ' + invoice.invoiceNumber" [disabled]="!(invoice.invoiceId ?? invoice.id) || isInvoiceCancelled(invoice)" (click)="openCancelInvoice(cancelInvoiceDialog, invoice)"><i class="feather icon-x-circle" aria-hidden="true"></i></button></div></td>
                 </tr>
               </tbody>
             </table>
@@ -67,8 +62,8 @@
           <div class="invoice-mobile-cards">
             <article class="invoice-mobile-card" *ngFor="let invoice of pagedInvoices">
               <div class="invoice-mobile-heading"><div><span class="invoice-mobile-number">{{ invoice.invoiceNumber }}</span><h3>{{ invoice.customerName || 'Customer not specified' }}</h3></div><strong class="invoice-amount">₹{{ invoice.totalAmount | number:'1.2-2' }}</strong></div>
-              <div class="invoice-mobile-details"><div><span>Invoice date</span><strong>{{ invoice.invoiceDate ? (invoice.invoiceDate | date:'dd MMM yyyy') : '—' }}</strong></div><div><span>Due date</span><strong>{{ invoice.dueDate ? (invoice.dueDate | date:'dd MMM yyyy') : '—' }}</strong></div><div><span>Item</span><strong>{{ (invoice.items || []).length }}</strong></div><div *ngIf="invoice.customerPhone"><span>Phone</span><strong>{{ invoice.customerPhone }}</strong></div></div>
-              <div class="invoice-mobile-footer"><div><span class="invoice-badge" [class.is-paid]="invoice.paymentStatus === 'PAID'" [class.is-unpaid]="invoice.paymentStatus === 'UNPAID'">{{ invoice.paymentStatus || '—' }}</span><span class="invoice-status">{{ invoice.invoiceStatus || '—' }}</span></div><div class="invoice-row-actions"><button type="button" class="invoice-view-button" aria-haspopup="dialog" [attr.aria-label]="'View invoice ' + invoice.invoiceNumber" (click)="openInvoice(invoiceDialog, invoice)"><i class="feather icon-eye" aria-hidden="true"></i></button><button type="button" class="invoice-view-button" title="Download invoice" [attr.aria-label]="'Download invoice ' + invoice.invoiceNumber" [disabled]="!invoice.invoiceNumber || downloadingInvoices.has(invoice.invoiceNumber)" (click)="downloadInvoice(invoice)"><i class="feather icon-download" aria-hidden="true"></i></button></div></div>
+              <div class="invoice-mobile-details"><div><span>Invoice date</span><strong>{{ invoice.invoiceDate ? (invoice.invoiceDate | date:'dd MMM yyyy') : '—' }}</strong></div><div><span>Due date</span><strong>{{ invoice.dueDate ? (invoice.dueDate | date:'dd MMM yyyy') : '—' }}</strong><span class="invoice-paid-date" *ngIf="invoice.paymentStatus === 'PAID' && invoice.paymentDate">Paid on {{ invoice.paymentDate | date:'dd MMM yyyy' }}</span></div><div><span>Items</span><strong>{{ (invoice.items || []).length }}</strong></div><div *ngIf="invoice.customerPhone"><span>Phone</span><strong>{{ invoice.customerPhone }}</strong></div></div>
+              <div class="invoice-mobile-footer"><div><span class="invoice-badge" [class.is-paid]="invoice.paymentStatus === 'PAID'" [class.is-unpaid]="invoice.paymentStatus === 'UNPAID'">{{ invoice.paymentStatus || '—' }}</span><span class="invoice-status" [class.is-cancelled]="isInvoiceCancelled(invoice)">{{ isInvoiceCancelled(invoice) ? 'Cancelled' : invoice.invoiceStatus || '—' }}</span></div><div class="invoice-row-actions"><button type="button" class="invoice-view-button" matTooltip="View invoice" matTooltipPosition="above" aria-haspopup="dialog" [attr.aria-label]="'View invoice ' + invoice.invoiceNumber" (click)="openInvoice(invoiceDialog, invoice)"><i class="feather icon-eye" aria-hidden="true"></i></button><button type="button" class="invoice-view-button" matTooltip="Download invoice" matTooltipPosition="above" [attr.aria-label]="'Download invoice ' + invoice.invoiceNumber" [disabled]="!invoice.invoiceNumber || downloadingInvoices.has(invoice.invoiceNumber)" (click)="downloadInvoice(invoice)"><i class="feather icon-download" aria-hidden="true"></i></button><button type="button" class="invoice-view-button" matTooltip="Update payment" matTooltipPosition="above" aria-haspopup="dialog" [attr.aria-label]="'Update payment for invoice ' + invoice.invoiceNumber" [disabled]="isInvoiceCancelled(invoice)" (click)="openPaymentUpdate(paymentUpdateDialog, invoice)"><i class="feather icon-credit-card" aria-hidden="true"></i></button><button type="button" class="invoice-view-button invoice-cancel-button" matTooltip="Cancel invoice" matTooltipPosition="above" aria-haspopup="dialog" [attr.aria-label]="'Cancel invoice ' + invoice.invoiceNumber" [disabled]="!(invoice.invoiceId ?? invoice.id) || isInvoiceCancelled(invoice)" (click)="openCancelInvoice(cancelInvoiceDialog, invoice)"><i class="feather icon-x-circle" aria-hidden="true"></i></button></div></div>
             </article>
           </div>
 
@@ -97,7 +92,7 @@
         <dl class="invoice-metadata">
           <div><dt>Invoice no.</dt><dd>{{ invoice.invoiceNumber }}</dd></div>
           <div><dt>Invoice date</dt><dd>{{ invoice.invoiceDate ? (invoice.invoiceDate | date:'dd MMM yyyy') : '—' }}</dd></div>
-          <div><dt>Due date</dt><dd>{{ invoice.dueDate ? (invoice.dueDate | date:'dd MMM yyyy') : '—' }}</dd></div>
+          <div><dt>Due date</dt><dd>{{ invoice.dueDate ? (invoice.dueDate | date:'dd MMM yyyy') : '—' }}</dd></div><div *ngIf="invoice.paymentStatus === 'PAID' && invoice.paymentDate"><dt>Paid date</dt><dd>{{ invoice.paymentDate | date:'dd MMM yyyy' }}</dd></div>
         </dl>
       </header>
       <section class="invoice-parties">
@@ -145,4 +140,51 @@
     </article>
   </mat-dialog-content>
   <mat-dialog-actions align="end"><button type="button" mat-dialog-close class="btn btn-secondary">Close</button></mat-dialog-actions>
+</ng-template>
+
+<ng-template #paymentUpdateDialog let-invoice>
+  <h2 mat-dialog-title class="invoice-action-dialog-title" id="invoice-payment-dialog-title">Update payment</h2>
+  <form class="payment-dialog-form" (ngSubmit)="savePaymentUpdate(invoice)">
+    <mat-dialog-content>
+      <p class="payment-dialog-reference">Invoice <strong>{{ invoice.invoiceNumber }}</strong></p>
+      <div class="mb-3">
+        <label for="invoice-update-status" class="form-label">Payment status</label>
+        <select id="invoice-update-status" name="paymentStatus" class="form-select"
+          [(ngModel)]="paymentStatus" [disabled]="isSavingPayment">
+          <option value="UNPAID">Unpaid</option>
+          <option value="PAID">Paid</option>
+        </select>
+      </div>
+      <div *ngIf="paymentStatus === 'PAID'" class="mb-3">
+        <label for="invoice-update-date" class="form-label">Payment date and time</label>
+        <input id="invoice-update-date" name="paymentDate" class="form-control"
+          type="datetime-local" [(ngModel)]="paymentDate" [disabled]="isSavingPayment" required>
+      </div>
+      <p *ngIf="paymentError" role="alert" class="text-danger mb-0">{{ paymentError }}</p>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end" class="payment-dialog-actions">
+      <button type="button" mat-dialog-close class="btn btn-secondary" [disabled]="isSavingPayment">Cancel</button>
+      <button type="submit" class="btn btn-primary"
+        [disabled]="isSavingPayment || !(invoice.invoiceId ?? invoice.id) || (paymentStatus === 'PAID' && !paymentDate)">
+        {{ isSavingPayment ? 'Saving…' : 'Save payment' }}
+      </button>
+    </mat-dialog-actions>
+  </form>
+</ng-template>
+
+<ng-template #cancelInvoiceDialog let-invoice>
+  <h2 mat-dialog-title class="invoice-action-dialog-title" id="cancel-invoice-title">Cancel invoice?</h2>
+  <mat-dialog-content>
+    <p class="payment-dialog-reference">Invoice <strong>{{ invoice.invoiceNumber }}</strong></p>
+    <p id="cancel-invoice-warning" class="invoice-cancel-warning">
+      <i class="feather icon-alert-triangle" aria-hidden="true"></i>
+      Are you sure you want to cancel this invoice? This action cannot be undone.
+    </p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end" class="payment-dialog-actions">
+    <button id="keep-invoice-button" type="button" mat-dialog-close class="btn btn-secondary"
+      [disabled]="isCancellingInvoice">Keep invoice</button>
+    <button type="button" class="btn btn-danger" (click)="confirmCancelInvoice(invoice)"
+      [disabled]="isCancellingInvoice">{{ isCancellingInvoice ? 'Cancelling…' : 'Cancel invoice' }}</button>
+  </mat-dialog-actions>
 </ng-template>

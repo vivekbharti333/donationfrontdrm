@@ -42,7 +42,7 @@ export class LivenessDetectionService {
       up: 'Lift your chin.', down: 'Lower your chin.' }[this.steps[this.step]];
     const prompt = this.phase === 'action' ? action : this.phase === 'return'
       ? 'Movement detected. Face forward and relax.' : this.instruction;
-    return `Movement ${this.step + 1} of ${this.steps.length}: ${prompt}`;
+    return this.steps.length === 1 ? prompt : `Movement ${this.step + 1} of ${this.steps.length}: ${prompt}`;
   }
 
   interruptMovement(now: number, singleFaceVisible: boolean): void {
