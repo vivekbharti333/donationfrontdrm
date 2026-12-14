@@ -110,3 +110,38 @@ label { display:block; margin-bottom:6px; font-size:12px; font-weight:500; color
   .gi-page-actions .gi-button { width:100%; min-width:0; min-height:44px; }
   .gi-preview-heading { flex-wrap:wrap; }
 }
+.gi-delivery {
+  min-width: 0;
+
+  legend {
+    float: none;
+    margin-bottom: 12px;
+    font-size: 16px;
+    font-weight: 700;
+  }
+}
+
+.gi-delivery-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 6px;
+}
+
+.gi-delivery-options label,
+label.gi-delivery-variables {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gi-delivery-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px 16px;
+  margin-top: 14px;
+}
+
+.gi-delivery-variables {
+  grid-column: 1 / -1;
+}

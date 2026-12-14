@@ -50,11 +50,17 @@ export interface InvoicePaymentUpdate {
   invoiceId: number;
   paymentStatus: 'PAID' | 'UNPAID';
   paymentDate: string | null;
+  paymentMode?: string;
+  transactionId?: string;
 }
 
 interface InvoiceActionResponse {
   responseCode: number;
   responseMessage?: string;
+}
+
+interface InvoiceWhatsAppResponse extends InvoiceActionResponse {
+  payload?: { messagesId?: string; respMesg?: string };
 }
 
 export interface InvoiceListResponse {
@@ -78,6 +84,13 @@ export class InvoiceListService {
     return this.http.post<InvoiceActionResponse>(
       `${Constant.Site_Url}cancelInvoice`,
       { payload: { invoiceId, status: 'CANCELLED' } }
+    );
+  }
+
+  sendInvoiceWhatsApp(invoiceNumber: string, templateName: string, language: string, bodyVariables: string[]) {
+    return this.http.post<InvoiceWhatsAppResponse>(
+      `${Constant.Site_Url}sendInvoiceWhatsApp`,
+      { payload: { invoiceNumber, templateName, language, bodyVariables } }
     );
   }
 

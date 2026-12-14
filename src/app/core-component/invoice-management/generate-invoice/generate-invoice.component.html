@@ -76,6 +76,34 @@
     </div>
     <div *ngIf="invoiceForm.get('paymentStatus')?.value === 'PAID' && invoiceForm.get('paymentMode')?.value !== 'CASH'"><label for="reference">Reference No. (Optional)</label><input id="reference" class="form-control" formControlName="transactionId" placeholder="UTR / Cheque No. / Transaction ID"></div>
   </div></section>
+  <fieldset class="gi-invoice-card gi-delivery" [disabled]="isSubmitting">
+    <legend>Invoice delivery</legend>
+    <div class="gi-delivery-options">
+      <label><input type="checkbox" [(ngModel)]="sendByWhatsApp" [ngModelOptions]="{standalone: true}"> WhatsApp</label>
+      <label><input type="checkbox" disabled> Email <small>(Coming soon)</small></label>
+      <label><input type="checkbox" disabled> SMS <small>(Coming soon)</small></label>
+    </div>
+    <div class="gi-delivery-settings" *ngIf="sendByWhatsApp">
+      <div>
+        <label for="gi-whatsapp-template">Approved document template</label>
+        <input id="gi-whatsapp-template" class="form-control" [(ngModel)]="whatsappTemplateName" [ngModelOptions]="{standalone: true}">
+      </div>
+      <div>
+        <label for="gi-whatsapp-language">Template language code</label>
+        <input id="gi-whatsapp-language" class="form-control" [(ngModel)]="whatsappLanguage" [ngModelOptions]="{standalone: true}" placeholder="en or en_US">
+      </div>
+      <label class="gi-delivery-variables">
+        <input type="checkbox" [(ngModel)]="useInvoiceVariables" [ngModelOptions]="{standalone: true}">
+        Use customer name and invoice total as template variables
+      </label>
+      <div class="gi-delivery-variables" *ngIf="!useInvoiceVariables">
+        <label for="gi-whatsapp-variables">Template variables</label>
+        <textarea id="gi-whatsapp-variables" class="form-control" rows="3" [(ngModel)]="whatsappVariables"
+          [ngModelOptions]="{standalone: true}" aria-describedby="gi-whatsapp-variables-help"></textarea>
+        <small id="gi-whatsapp-variables-help">Enter one value per line in template order. Leave blank if the template has no variables.</small>
+      </div>
+    </div>
+  </fieldset>
   <footer class="gi-page-actions"><button type="button" class="gi-button gi-outline" (click)="previewInvoice(preview)"><i class="feather icon-eye"></i> Preview Invoice</button><button type="submit" class="gi-button gi-primary gi-generate" [disabled]="isSubmitting"><i class="feather icon-file-text"></i>{{ isSubmitting ? 'Generating...' : 'Generate Invoice' }}</button></footer>
 </form>
 <ng-template #preview>

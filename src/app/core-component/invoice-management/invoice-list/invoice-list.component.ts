@@ -25,8 +25,15 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   private paymentDialog?: MatDialogRef<unknown>;
   private cancelDialog?: MatDialogRef<unknown>;
   isCancellingInvoice = false;
+  private whatsappDialog?: MatDialogRef<unknown>;
+  whatsappTemplateName = '';
+  whatsappLanguage = 'en';
+  whatsappVariables = '';
+  isSendingWhatsApp = false;
   paymentStatus: 'PAID' | 'UNPAID' = 'UNPAID';
   paymentDate = '';
+  paymentMode = 'ONLINE';
+  paymentReference = '';
   paymentError = '';
   isSavingPayment = false;
   private readonly destroyed = new Subject<void>();
@@ -82,6 +89,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   openPaymentUpdate(template: TemplateRef<unknown>, invoice: InvoiceListEntry): void {
     if (this.isInvoiceCancelled(invoice)) return;
     this.paymentStatus = invoice.paymentStatus === 'PAID' ? 'PAID' : 'UNPAID';
+    this.paymentMode = invoice.paymentMode || 'ONLINE';
+    this.paymentReference = invoice.transactionId || '';
     const now = new Date();
     const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
     this.paymentDate = localTime.toISOString().slice(0, 16);
@@ -96,6 +105,73 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
 
   isInvoiceCancelled(invoice: InvoiceListEntry): boolean {
     return invoice.status === 'CANCELLED' || invoice.invoiceStatus === 'CANCELLED';
+  }
+
+  canSendInvoiceWhatsApp(invoice: InvoiceListEntry): boolean {
+    const phone = (invoice.customerPhone ?? '').replace(/[\s().-]/g, '');
+    return !!invoice.invoiceNumber && !this.isInvoiceCancelled(invoice) &&
+      /^(?:\+[1-9][0-9]{6,14}|[1-9][0-9]{10,14})$/.test(phone);
+  }
+
+  openInvoiceWhatsApp(template: TemplateRef<unknown>, invoice: InvoiceListEntry): void {
+    if (!this.canSendInvoiceWhatsApp(invoice) || this.isSendingWhatsApp) return;
+    const amount = new Intl.NumberFormat('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(invoice.totalAmount);
+    this.whatsappVariables = invoice.customerName ? `${invoice.customerName}\n${amount}` : '';
+    this.whatsappDialog = this.dialog.open(template, {
+      data: invoice,
+      width: '460px',
+      maxWidth: '96vw',
+      ariaLabelledBy: 'invoice-whatsapp-title'
+    });
+  }
+
+  sendInvoiceWhatsApp(invoice: InvoiceListEntry): void {
+    const templateName = this.whatsappTemplateName.trim();
+    const language = this.whatsappLanguage.trim();
+    if (!templateName || !language || !this.canSendInvoiceWhatsApp(invoice) || this.isSendingWhatsApp) return;
+
+    const bodyVariables = this.whatsappVariables.trim()
+      ? this.whatsappVariables.trim().split(/\r?\n/).map(value => value.trim())
+      : [];
+    if (bodyVariables.some(value => !value)) {
+      this.messageService.add({ severity: 'error', summary: 'Check template variables', detail: 'Use one value per line without blank lines.' });
+      return;
+    }
+
+    this.isSendingWhatsApp = true;
+    const dialog = this.whatsappDialog;
+    if (dialog) dialog.disableClose = true;
+    this.invoiceListService.sendInvoiceWhatsApp(invoice.invoiceNumber, templateName, language, bodyVariables).pipe(
+      takeUntil(this.destroyed),
+      finalize(() => {
+        this.isSendingWhatsApp = false;
+        if (dialog) dialog.disableClose = false;
+      })
+    ).subscribe({
+      next: response => {
+        if (Number(response?.responseCode) !== Constant.SUCCESS_CODE || !response.payload?.messagesId) {
+          this.messageService.add({
+            severity: 'error', summary: 'WhatsApp',
+            detail: response?.responseMessage || 'WhatsApp did not confirm that it accepted the invoice.'
+          });
+          return;
+        }
+        dialog?.close();
+        this.messageService.add({
+          severity: 'success', summary: 'WhatsApp',
+          detail: response.payload.respMesg || 'Invoice accepted by WhatsApp.'
+        });
+      },
+      error: error => {
+        this.messageService.add({
+          severity: 'error', summary: 'WhatsApp',
+          detail: error.error?.responseMessage || 'Could not confirm WhatsApp submission. Check before trying again.'
+        });
+      }
+    });
   }
 
   openCancelInvoice(template: TemplateRef<unknown>, invoice: InvoiceListEntry): void {
@@ -153,6 +229,10 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     if (!invoiceId || this.isSavingPayment || (this.paymentStatus === 'PAID' && !this.paymentDate)) return;
 
     const paymentStatus = this.paymentStatus;
+    const paymentDetails = paymentStatus === 'PAID' ? {
+      paymentMode: this.paymentMode,
+      transactionId: this.paymentMode === 'CASH' ? '' : this.paymentReference.trim()
+    } : {};
     const paymentDate = paymentStatus === 'PAID' ? new Date(this.paymentDate).toJSON() : null;
     if (paymentStatus === 'PAID' && paymentDate === null) {
       this.paymentError = 'Enter a valid payment date and time.';
@@ -162,7 +242,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     this.isSavingPayment = true;
     const dialog = this.paymentDialog;
     if (dialog) dialog.disableClose = true;
-    this.invoiceListService.updateInvoicePaymentStatus({ invoiceId, paymentStatus, paymentDate }).pipe(
+    this.invoiceListService.updateInvoicePaymentStatus({ invoiceId, paymentStatus, paymentDate, ...paymentDetails }).pipe(
       takeUntil(this.destroyed),
       finalize(() => {
         this.isSavingPayment = false;
@@ -180,6 +260,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
         }
         invoice.paymentStatus = paymentStatus;
         invoice.paymentDate = paymentDate;
+        Object.assign(invoice, paymentDetails);
         this.currentPage = Math.min(this.currentPage, Math.max(1, this.totalPages));
         dialog?.close();
         this.messageService.add({
@@ -267,6 +348,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     this.invoiceDialog?.close();
     this.paymentDialog?.close();
     this.cancelDialog?.close();
+    this.whatsappDialog?.close();
     this.destroyed.next();
     this.destroyed.complete();
   }

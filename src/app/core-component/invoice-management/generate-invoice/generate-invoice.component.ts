@@ -2,7 +2,7 @@ import { Component, OnInit, TemplateRef } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { FormBuilder, FormGroup, Validators, FormArray } from '@angular/forms';
 import { MessageService } from 'primeng/api';
-import { GenerateInvoiceService } from './generate-invoice.service';
+import { GenerateInvoiceService, InvoiceWhatsAppDelivery } from './generate-invoice.service';
 import { finalize } from 'rxjs/operators';
 
 
@@ -47,6 +47,11 @@ export class GenerateInvoiceComponent implements OnInit {
   customerSearch = '';
   productList: Product[] = [];
   isSubmitting = false;
+  sendByWhatsApp = false;
+  whatsappTemplateName = '';
+  whatsappLanguage = 'en';
+  useInvoiceVariables = true;
+  whatsappVariables = '';
 
   constructor(
     private fb: FormBuilder,
@@ -415,8 +420,31 @@ calculateTotals(): void {
     }
 
     const payload = this.invoiceForm.getRawValue();
+    let whatsappDelivery: InvoiceWhatsAppDelivery | undefined;
+    if (this.sendByWhatsApp) {
+      const phone = String(payload.customerPhone ?? '').replace(/[\s().-]/g, '');
+      const templateName = this.whatsappTemplateName.trim();
+      const language = this.whatsappLanguage.trim();
+      const customVariables = this.whatsappVariables.trim();
+      const bodyVariables = this.useInvoiceVariables
+        ? [String(payload.customerName ?? '').trim(), new Intl.NumberFormat('en-IN', {
+          minimumFractionDigits: 2, maximumFractionDigits: 2
+        }).format(payload.totalAmount)]
+        : customVariables ? customVariables.split(/\r?\n/).map(value => value.trim()) : [];
+
+      const detail = !/^(?:\+[1-9][0-9]{6,14}|[1-9][0-9]{10,14})$/.test(phone)
+        ? 'Enter a customer mobile number with its country code.'
+        : !/^[a-z0-9_]{1,512}$/.test(templateName) || !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(language)
+          ? 'Enter the approved WhatsApp document template name and language code.'
+          : bodyVariables.some(value => !value) ? 'Template variables cannot contain blank values.' : '';
+      if (detail) {
+        this.messageService.add({ severity: 'warn', summary: 'Check WhatsApp details', detail });
+        return;
+      }
+      whatsappDelivery = { templateName, language, bodyVariables };
+    }
     this.isSubmitting = true;
-    this.invoiceService.saveInvoiceDetails(payload)
+    this.invoiceService.saveInvoiceDetails(payload, whatsappDelivery)
       .pipe(finalize(() => this.isSubmitting = false))
       .subscribe({
         next: (response: any) => {
@@ -430,10 +458,19 @@ calculateTotals(): void {
 
             // ===== BUSINESS SUCCESS =====
             if (String(respPayload?.respCode) === '200') {
-              const { invoiceNumber } = this.invoiceForm.getRawValue();
+              const { invoiceNumber } = payload;
               window.open(this.invoiceService.getInvoiceDownloadUrl(invoiceNumber), '_blank');
 
-               this.messageService.add({ severity: 'success', summary: 'Success', detail: response['payload']['respMesg'] });
+              this.messageService.add({ severity: 'success', summary: 'Success', detail: respPayload.respMesg });
+              if (whatsappDelivery) {
+                const result = respPayload.whatsappResult;
+                const accepted = Number(result?.respCode) === 200 && !!result?.messagesId;
+                this.messageService.add({
+                  severity: accepted ? 'success' : 'warn',
+                  summary: accepted ? 'WhatsApp accepted' : 'WhatsApp send unconfirmed',
+                  detail: result?.respMesg || 'Invoice saved. Check WhatsApp before trying to send again.'
+                });
+              }
               // this.messageService.add({
               //   severity: 'success',
               //   summary: 'Success',

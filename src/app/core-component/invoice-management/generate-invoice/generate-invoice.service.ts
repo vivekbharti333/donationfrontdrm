@@ -6,6 +6,11 @@ import { Constant } from 'src/app/core/constant/constants';
 import { AuthenticationService } from 'src/app/auth/authentication.service';
 import { CookieService } from 'ngx-cookie-service';
 
+export interface InvoiceWhatsAppDelivery {
+  templateName: string;
+  language: string;
+  bodyVariables: string[];
+}
 
 @Injectable({
   providedIn: 'root'
@@ -24,10 +29,11 @@ export class GenerateInvoiceService {
   }
 
 
-  saveInvoiceDetails(invoiceDetails: any): Observable<any> {
+  saveInvoiceDetails(invoiceDetails: any, whatsappDelivery?: InvoiceWhatsAppDelivery): Observable<any> {
 
     const request = {
       payload: {
+        ...(whatsappDelivery ? { whatsappDelivery } : {}),
 
         // ===== CORE CONTEXT =====
         superadminId: this.loginUser['superadminId'],

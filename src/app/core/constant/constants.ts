@@ -16,7 +16,7 @@ export class Constant {
     //   ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) &&
     //   window.location.port === '4200'
     //     ? '/mycrm/'
-    //     : 'http://localhost/mycrm/'; 
+    //     : 'http://localhost/mycrm/';  
     public static Site_Url = 'http://localhost/mycrm/';
     // public static Site_Url = "http://192.168.29.119/mycrm/";
     // public static Site_Url = "https://datfuslab.in/drmapinew/"; 
