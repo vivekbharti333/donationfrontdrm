@@ -21,6 +21,23 @@ export class WhatsAppTemplatesService {
     this.loginUser = this.authenticationService.getLoginUser();
   }
 
+  syncWhatsAppTemplates(): Observable<{ responseCode: number; responseMessage: string; payload?: number }> {
+    return this.http.post<{ responseCode: number; responseMessage: string; payload?: number }>(
+      Constant.Site_Url + 'syncWhatsAppTemplates', {}
+    );
+  }
+
+  updateWhatsAppTemplatePurpose(templateId: string, templatePurpose: string) {
+    return this.http.post<{ responseCode: number; responseMessage: string }>(
+      Constant.Site_Url + 'updateWhatsAppTemplatePurpose',
+      { payload: { templateId, templatePurpose } }
+    );
+  }
+
+  getLocalWhatsAppTemplates(): Observable<any> {
+    return this.http.post<any>(Constant.Site_Url + 'getLocalWhatsAppTemplates', {});
+  }
+
   getWhatsAppTemplate(): Observable<any> {
       let request: any = {
         payload: {

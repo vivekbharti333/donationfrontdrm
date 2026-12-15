@@ -1,8 +1,9 @@
 import { Component, HostListener, TemplateRef } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Sort } from '@angular/material/sort';
 import Swal from 'sweetalert2';
+import { finalize, Subscription } from 'rxjs';
 import { SidebarService } from 'src/app/core/core.index';
 import { routes } from 'src/app/core/helpers/routes';
 import { WhatsAppTemplatesService } from './whats-app-templates.service';
@@ -27,6 +28,20 @@ export class WhatsAppTemplatesComponent {
   public totalData = 0;
   public isCollapsed = false;
   public isLoading = false;
+  public isSyncing = false;
+  public templateSource: 'local' | 'meta' = 'meta';
+  private templateListRequest?: Subscription;
+  readonly purposeOptions = [
+    'DONATION_RECEIPT', 'DONATION_REMINDER', 'PAYMENT_LINK', 'PAYMENT_RECEIPT',
+    'INVOICE', 'FEE_RECEIPT', 'FEE_REMINDER', 'ADMISSION_CONFIRMATION',
+    'ATTENDANCE_NOTIFICATION', 'THANK_YOU', 'OTP', 'MARKETING'
+  ];
+  purposeTemplate?: { templateId: string; templateName: string; language: string;
+    templatePurpose?: string; status: string; active: boolean };
+  selectedPurpose = 'UNASSIGNED';
+  purposeError = '';
+  savingPurpose = false;
+  private purposeDialog?: MatDialogRef<unknown>;
   public isSaving = false;
   public loadError = '';
   public formError = '';
@@ -203,10 +218,107 @@ export class WhatsAppTemplatesComponent {
     });
   }
 
-  getWhatsAppTemplate(): void {
+  purposeLabel(value?: string): string {
+    if (!value || value === 'UNASSIGNED') return 'Unassigned';
+    if (value === 'OTP') return value;
+    return value.toLowerCase().split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+  }
+
+  get canAssignPurpose(): boolean {
+    return this.purposeTemplate?.active === true && this.purposeTemplate.status === 'APPROVED';
+  }
+
+  get previousPurposeOwner(): string | undefined {
+    const current = this.purposeTemplate;
+    if (!current || this.selectedPurpose === 'UNASSIGNED') return undefined;
+    return this.fullData.find(row => row.templateId !== current.templateId &&
+      row.language === current.language && row.templatePurpose === this.selectedPurpose)?.templateName;
+  }
+
+  openPurposeModal(view: TemplateRef<unknown>, template: NonNullable<typeof this.purposeTemplate>): void {
+    this.purposeTemplate = template;
+    this.selectedPurpose = template.templatePurpose || 'UNASSIGNED';
+    this.purposeError = '';
+    this.purposeDialog = this.dialog.open(view, {
+      width: '440px', maxWidth: '94vw', ariaLabelledBy: 'purpose-title'
+    });
+  }
+
+  updatePurpose(): void {
+    const template = this.purposeTemplate;
+    const dialog = this.purposeDialog;
+    if (!template || !dialog || this.savingPurpose) return;
+
+    this.savingPurpose = true;
+    dialog.disableClose = true;
+    this.purposeError = '';
+    this.whatsAppTemplatesService.updateWhatsAppTemplatePurpose(template.templateId, this.selectedPurpose)
+      .pipe(finalize(() => {
+        this.savingPurpose = false;
+        dialog.disableClose = false;
+      }))
+      .subscribe({
+        next: response => {
+          if (Number(response?.responseCode) !== 200) {
+            this.purposeError = response?.responseMessage || 'Could not update the template purpose.';
+            return;
+          }
+          dialog.close();
+          this.getWhatsAppTemplate('local');
+        },
+        error: error => {
+          this.purposeError = error?.error?.responseMessage || 'Could not update the template purpose. Please try again.';
+        }
+      });
+  }
+
+  syncWhatsAppTemplates(): void {
+    if (this.isSyncing) return;
+
+    this.isSyncing = true;
+    const showError = (message?: string) => Swal.fire({
+      icon: 'error',
+      title: 'Sync failed',
+      text: message || 'Could not sync WhatsApp templates. Please try again.'
+    });
+
+    this.whatsAppTemplatesService.syncWhatsAppTemplates()
+      .pipe(finalize(() => this.isSyncing = false))
+      .subscribe({
+        next: response => {
+          if (Number(response?.responseCode) !== 200) {
+            showError(response?.responseMessage);
+            return;
+          }
+
+          const count = response.payload;
+          if (this.templateSource === 'local') {
+            this.getWhatsAppTemplate('local');
+          }
+          Swal.fire({
+            icon: 'success',
+            title: 'Sync complete',
+            text: count == null ? 'Templates synced from Meta.' :
+              `${count} template${count === 1 ? '' : 's'} synced from Meta.`
+          });
+        },
+        error: error => showError(error?.error?.responseMessage)
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.templateListRequest?.unsubscribe();
+  }
+
+  getWhatsAppTemplate(source: 'local' | 'meta' = this.templateSource): void {
+    this.templateListRequest?.unsubscribe();
+    this.templateSource = source;
     this.isLoading = true;
     this.loadError = '';
-    this.whatsAppTemplatesService.getWhatsAppTemplate().subscribe({
+    const request = source === 'local'
+      ? this.whatsAppTemplatesService.getLocalWhatsAppTemplates()
+      : this.whatsAppTemplatesService.getWhatsAppTemplate();
+    this.templateListRequest = request.subscribe({
       next: (response: any) => {
         this.isLoading = false;
         if (Number(response?.responseCode) !== 200) {

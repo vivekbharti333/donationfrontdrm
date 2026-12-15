@@ -20,7 +20,24 @@
         }</a>
     </li>
   </ul>
-  <div class="page-btn">
+  <div class="page-btn d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-2"
+      (click)="syncWhatsAppTemplates()" [disabled]="isSyncing" [attr.aria-busy]="isSyncing"
+      title="Sync templates from Meta to the local database">
+      <span *ngIf="isSyncing" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+      <i *ngIf="!isSyncing" class="feather icon-refresh-cw" aria-hidden="true"></i>
+      {{ isSyncing ? 'Syncing...' : 'Sync' }}
+    </button>
+    <div class="btn-group" role="group" aria-label="Template source">
+      <button type="button" class="btn btn-outline-primary" [class.active]="templateSource === 'local'"
+        [attr.aria-pressed]="templateSource === 'local'" (click)="getWhatsAppTemplate('local')">
+        Local Templates
+      </button>
+      <button type="button" class="btn btn-outline-primary" [class.active]="templateSource === 'meta'"
+        [attr.aria-pressed]="templateSource === 'meta'" (click)="getWhatsAppTemplate('meta')">
+        Meta Templates
+      </button>
+    </div>
   </div>
 </div>
 
@@ -72,6 +89,7 @@
                 <th mat-sort-header="language">language</th>
                 <th mat-sort-header="category">category</th>
                 <th mat-sort-header="status">status</th>
+                <th *ngIf="templateSource === 'local'" mat-sort-header="templatePurpose">Purpose</th>
                 <th class="no-sort">Action</th>
               </tr>
             </thead>
@@ -88,7 +106,15 @@
                     {{ data.status }}
                   </span>
                 </td>
-                <td class="action-table-data">
+                <td *ngIf="templateSource === 'local'">{{ purposeLabel(data.templatePurpose) }}</td>
+                <td *ngIf="templateSource === 'local'">
+                  <button type="button" class="btn btn-light" matTooltip="Update template purpose"
+                    [attr.aria-label]="'Update purpose for ' + data.templateName"
+                    (click)="openPurposeModal(purposeModal, data)">
+                    <i class="feather icon-tag" aria-hidden="true"></i>
+                  </button>
+                </td>
+                <td *ngIf="templateSource === 'meta'" class="action-table-data">
                   <div class="edit-delete-action">
                     <a class="me-2 p-2 mb-0" (click)="openEditModal(dialogTemplate, data)">
                       <i class="feather icon-edit feather-edit"></i>
@@ -121,8 +147,14 @@
           <div><dt>Template ID:</dt><dd>{{ data.templateId }}</dd></div>
           <div><dt>Language:</dt><dd>{{ data.language }}</dd></div>
           <div><dt>Category:</dt><dd>{{ data.category }}</dd></div>
+          <div *ngIf="templateSource === 'local'"><dt>Purpose:</dt><dd>{{ purposeLabel(data.templatePurpose) }}</dd></div>
         </dl>
-        <div class="template-mobile-actions">
+        <div *ngIf="templateSource === 'local'" class="template-mobile-actions">
+          <button type="button" class="template-mobile-edit" (click)="openPurposeModal(purposeModal, data)">
+            <i class="feather icon-tag" aria-hidden="true"></i> Update purpose
+          </button>
+        </div>
+        <div *ngIf="templateSource === 'meta'" class="template-mobile-actions">
           <button type="button" class="template-mobile-edit" (click)="openEditModal(dialogTemplate, data)" [attr.aria-label]="'Edit ' + data.templateName">
             <i class="feather icon-edit" aria-hidden="true"></i> Edit
           </button>
@@ -156,6 +188,37 @@
 
 
 
+
+<ng-template #purposeModal>
+  <section *ngIf="purposeTemplate as template" class="p-4">
+    <h5 id="purpose-title" class="mb-3">Update template purpose</h5>
+    <div class="small text-muted">Template name</div>
+    <p class="fw-semibold text-break mb-3">{{ template.templateName }} ({{ template.language }})</p>
+    <label for="template-purpose" class="form-label">Template purpose</label>
+    <select id="template-purpose" class="form-select" [(ngModel)]="selectedPurpose"
+      (ngModelChange)="purposeError = ''" [disabled]="savingPurpose">
+      <option value="UNASSIGNED">Unassigned</option>
+      <option *ngFor="let option of purposeOptions" [value]="option" [disabled]="!canAssignPurpose">
+        {{ purposeLabel(option) }}
+      </option>
+    </select>
+    <p *ngIf="!canAssignPurpose" class="small text-muted mt-2">
+      Only active, approved templates can receive a purpose. You can still remove an existing assignment.
+    </p>
+    <p *ngIf="previousPurposeOwner as previous" class="alert alert-warning text-break mt-3">
+      Updating will remove this purpose from <strong>{{ previous }}</strong> ({{ template.language }}).
+    </p>
+    <p *ngIf="purposeError" class="text-danger mt-2" role="alert">{{ purposeError }}</p>
+    <div class="d-flex justify-content-end gap-2 mt-4">
+      <button type="button" class="btn btn-light" mat-dialog-close [disabled]="savingPurpose">Cancel</button>
+      <button type="button" class="btn btn-primary" (click)="updatePurpose()"
+        [disabled]="savingPurpose || selectedPurpose === (template.templatePurpose || 'UNASSIGNED')
+          || (!canAssignPurpose && selectedPurpose !== 'UNASSIGNED')">
+        {{ savingPurpose ? 'Updating...' : 'Update' }}
+      </button>
+    </div>
+  </section>
+</ng-template>
 
 <ng-template #dialogTemplate>
 
