@@ -85,8 +85,8 @@
     </div>
     <div class="gi-delivery-settings" *ngIf="sendByWhatsApp">
       <div>
-        <label for="gi-whatsapp-template">Approved document template</label>
-        <input id="gi-whatsapp-template" class="form-control" [(ngModel)]="whatsappTemplateName" [ngModelOptions]="{standalone: true}">
+        <strong>Invoice template</strong>
+        <p class="small text-muted mb-0">Uses the approved PDF template assigned to Invoice in Local Templates.</p>
       </div>
       <div>
         <label for="gi-whatsapp-language">Template language code</label>

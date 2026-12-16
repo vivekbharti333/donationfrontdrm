@@ -48,7 +48,6 @@ export class GenerateInvoiceComponent implements OnInit {
   productList: Product[] = [];
   isSubmitting = false;
   sendByWhatsApp = false;
-  whatsappTemplateName = '';
   whatsappLanguage = 'en';
   useInvoiceVariables = true;
   whatsappVariables = '';
@@ -423,7 +422,6 @@ calculateTotals(): void {
     let whatsappDelivery: InvoiceWhatsAppDelivery | undefined;
     if (this.sendByWhatsApp) {
       const phone = String(payload.customerPhone ?? '').replace(/[\s().-]/g, '');
-      const templateName = this.whatsappTemplateName.trim();
       const language = this.whatsappLanguage.trim();
       const customVariables = this.whatsappVariables.trim();
       const bodyVariables = this.useInvoiceVariables
@@ -434,14 +432,14 @@ calculateTotals(): void {
 
       const detail = !/^(?:\+[1-9][0-9]{6,14}|[1-9][0-9]{10,14})$/.test(phone)
         ? 'Enter a customer mobile number with its country code.'
-        : !/^[a-z0-9_]{1,512}$/.test(templateName) || !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(language)
-          ? 'Enter the approved WhatsApp document template name and language code.'
+        : !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(language)
+          ? 'Enter the language code of your local Invoice template, such as en or en_US.'
           : bodyVariables.some(value => !value) ? 'Template variables cannot contain blank values.' : '';
       if (detail) {
         this.messageService.add({ severity: 'warn', summary: 'Check WhatsApp details', detail });
         return;
       }
-      whatsappDelivery = { templateName, language, bodyVariables };
+      whatsappDelivery = { language, bodyVariables };
     }
     this.isSubmitting = true;
     this.invoiceService.saveInvoiceDetails(payload, whatsappDelivery)

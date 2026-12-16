@@ -26,7 +26,15 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   private cancelDialog?: MatDialogRef<unknown>;
   isCancellingInvoice = false;
   private whatsappDialog?: MatDialogRef<unknown>;
-  whatsappTemplateName = '';
+  whatsappMobile = '';
+
+  get whatsappRecipient(): string {
+    return this.whatsappMobile.replace(/[\s().-]/g, '');
+  }
+
+  get validWhatsAppMobile(): boolean {
+    return /^(?:\+[1-9][0-9]{6,14}|[1-9][0-9]{10,14})$/.test(this.whatsappRecipient);
+  }
   whatsappLanguage = 'en';
   whatsappVariables = '';
   isSendingWhatsApp = false;
@@ -108,13 +116,13 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   canSendInvoiceWhatsApp(invoice: InvoiceListEntry): boolean {
-    const phone = (invoice.customerPhone ?? '').replace(/[\s().-]/g, '');
-    return !!invoice.invoiceNumber && !this.isInvoiceCancelled(invoice) &&
-      /^(?:\+[1-9][0-9]{6,14}|[1-9][0-9]{10,14})$/.test(phone);
+    return !!invoice.invoiceNumber && !this.isInvoiceCancelled(invoice);
   }
 
   openInvoiceWhatsApp(template: TemplateRef<unknown>, invoice: InvoiceListEntry): void {
     if (!this.canSendInvoiceWhatsApp(invoice) || this.isSendingWhatsApp) return;
+    this.whatsappMobile = String(invoice.customerPhone ?? '').trim();
+    this.whatsappLanguage = 'en';
     const amount = new Intl.NumberFormat('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
@@ -129,9 +137,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   sendInvoiceWhatsApp(invoice: InvoiceListEntry): void {
-    const templateName = this.whatsappTemplateName.trim();
     const language = this.whatsappLanguage.trim();
-    if (!templateName || !language || !this.canSendInvoiceWhatsApp(invoice) || this.isSendingWhatsApp) return;
+    if (!this.validWhatsAppMobile || !language || !this.canSendInvoiceWhatsApp(invoice) || this.isSendingWhatsApp) return;
 
     const bodyVariables = this.whatsappVariables.trim()
       ? this.whatsappVariables.trim().split(/\r?\n/).map(value => value.trim())
@@ -144,7 +151,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     this.isSendingWhatsApp = true;
     const dialog = this.whatsappDialog;
     if (dialog) dialog.disableClose = true;
-    this.invoiceListService.sendInvoiceWhatsApp(invoice.invoiceNumber, templateName, language, bodyVariables).pipe(
+    this.invoiceListService.sendInvoiceWhatsApp(invoice.invoiceNumber, this.whatsappRecipient, language, bodyVariables).pipe(
       takeUntil(this.destroyed),
       finalize(() => {
         this.isSendingWhatsApp = false;

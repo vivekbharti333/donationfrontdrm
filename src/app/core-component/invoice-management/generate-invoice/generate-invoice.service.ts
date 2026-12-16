@@ -7,7 +7,6 @@ import { AuthenticationService } from 'src/app/auth/authentication.service';
 import { CookieService } from 'ngx-cookie-service';
 
 export interface InvoiceWhatsAppDelivery {
-  templateName: string;
   language: string;
   bodyVariables: string[];
 }

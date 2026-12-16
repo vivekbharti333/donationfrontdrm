@@ -87,10 +87,10 @@ export class InvoiceListService {
     );
   }
 
-  sendInvoiceWhatsApp(invoiceNumber: string, templateName: string, language: string, bodyVariables: string[]) {
+  sendInvoiceWhatsApp(invoiceNumber: string, mobileNumber: string, language: string, bodyVariables: string[]) {
     return this.http.post<InvoiceWhatsAppResponse>(
       `${Constant.Site_Url}sendInvoiceWhatsApp`,
-      { payload: { invoiceNumber, templateName, language, bodyVariables } }
+      { payload: { invoiceNumber, mobileNumber, language, bodyVariables } }
     );
   }
 
