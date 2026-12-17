@@ -131,3 +131,10 @@
   .list-contact-footer em { font-size: 9px; }
   .list-print-header, .list-info-grid, .list-total-grid, .list-approval, .list-contact-footer { break-inside: avoid; }
 }
+.receipt-actions { display: inline-flex; gap: 6px; }
+.receipt-actions .download-button { color: #087849; }
+.receipt-actions .download-button:hover:not(:disabled) { background: #ecfdf5; border-color: #80cca9; }
+.receipt-actions .download-button:disabled { cursor: default; opacity: .55; }
+.receipt-actions .whatsapp-button { color: #15803d; font-size: 18px; }
+.receipt-actions .whatsapp-button:hover:not(:disabled) { background: #ecfdf5; border-color: #80cca9; }
+.receipt-actions .whatsapp-button:disabled { opacity: .5; cursor: default; }

@@ -1,9 +1,9 @@
 import { Component, OnDestroy, OnInit, TemplateRef } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Sort } from '@angular/material/sort';
 import { Router } from '@angular/router';
-import { Subject, takeUntil } from 'rxjs';
+import { finalize, Subject, takeUntil } from 'rxjs';
 import { Constant } from 'src/app/core/constant/constants';
 import { pageSelection } from 'src/app/core/core.index';
 import { routes } from 'src/app/core/helpers/routes';
@@ -38,6 +38,13 @@ export class SchoolReceiptListComponent implements OnInit, OnDestroy {
   isStudentsLoading = false;
   isGradesLoading = false;
   errorMessage = '';
+  downloadError = '';
+  private whatsappDialog?: MatDialogRef<unknown>;
+  whatsappMobile = '';
+  whatsappError = '';
+  whatsappSuccess = '';
+  sendingWhatsApp = false;
+  readonly downloadingReceipts = new Set<string>();
   receiptDialog: any;
   invoiceHeader: any = null;
   selectedReceipt: any = null;
@@ -69,6 +76,7 @@ export class SchoolReceiptListComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.whatsappDialog?.close();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -90,8 +98,12 @@ export class SchoolReceiptListComponent implements OnInit, OnDestroy {
   get receiptDetails(): FormArray { return this.receiptForm.get('receiptDetails') as FormArray; }
 
   get receiptCompanyName(): string {
+    return this.schoolName || 'School Name';
+  }
+
+  private get schoolName(): string {
     return [this.invoiceHeader?.companyFirstName, this.invoiceHeader?.companyLastName]
-      .filter(Boolean).join(' ') || 'School Name';
+      .map(part => String(part ?? '').trim()).filter(Boolean).join(' ');
   }
 
   get receiptCompanyLogo(): string { return this.imageData(this.invoiceHeader?.companyLogo); }
@@ -247,6 +259,108 @@ export class SchoolReceiptListComponent implements OnInit, OnDestroy {
       .forEach(unit => { if (remaining >= unit.value) { parts.push(wordsFor(Math.floor(remaining / unit.value)), unit.label); remaining %= unit.value; } });
     if (remaining) parts.push(wordsFor(remaining));
     return `${parts.join(' ')} Rupees Only`;
+  }
+
+  get whatsappRecipient(): string {
+    return this.whatsappMobile.replace(/[\s().-]/g, '');
+  }
+
+  get validWhatsAppMobile(): boolean {
+    return /^(?:\+[1-9]\d{6,14}|[1-9]\d{10,14})$/.test(this.whatsappRecipient);
+  }
+
+  canSendReceipt(receipt: any): boolean {
+    return !!receipt.receiptNumber && !['CANCELLED', 'CANCEL'].includes(String(receipt.status).toUpperCase());
+  }
+
+  openWhatsApp(view: TemplateRef<unknown>, receipt: any): void {
+    if (!this.canSendReceipt(receipt) || this.sendingWhatsApp) return;
+    const saved = String(receipt.fatherMobileNo || receipt.contactNo || '').trim();
+    const digits = saved.replace(/[\s().-]/g, '');
+    this.whatsappMobile = /^[6-9]\d{9}$/.test(digits) ? '+91' + digits : saved;
+    this.whatsappError = '';
+    this.whatsappSuccess = '';
+    this.whatsappDialog = this.dialog.open(view, {
+      data: receipt, width: '440px', maxWidth: '94vw', ariaLabelledBy: 'receipt-whatsapp-title'
+    });
+  }
+
+  sendWhatsApp(receipt: any): void {
+    const dialog = this.whatsappDialog;
+    if (!dialog || this.sendingWhatsApp || !this.canSendReceipt(receipt) || !this.validWhatsAppMobile) return;
+    this.whatsappError = '';
+    const fatherName = String(receipt.fatherName ?? '').trim();
+    const studentName = String(receipt.studentName ?? '').trim();
+    const schoolName = this.schoolName;
+    if (!fatherName || !studentName || !schoolName) {
+      this.whatsappError = !fatherName ? "Father's name is missing from the receipt."
+        : !studentName ? 'Student name is missing from the receipt.'
+        : 'School name is missing from the receipt header.';
+      return;
+    }
+    if (!String(receipt.netAmount ?? '').trim() || !Number.isFinite(Number(receipt.netAmount))) {
+      this.whatsappError = 'The receipt amount is missing or invalid.';
+      return;
+    }
+    const amount = Number(receipt.netAmount).toLocaleString('en-IN', {
+      minimumFractionDigits: 2, maximumFractionDigits: 2
+    });
+    this.sendingWhatsApp = true;
+    dialog.disableClose = true;
+    this.schoolReceiptListService.sendSchoolReceiptWhatsApp(
+      receipt.receiptNumber, this.whatsappRecipient, 'en', [fatherName, amount, studentName, schoolName]
+    ).pipe(
+      takeUntil(this.destroy$),
+      finalize(() => {
+        this.sendingWhatsApp = false;
+        dialog.disableClose = false;
+      })
+    ).subscribe({
+      next: result => {
+        if (Number(result?.responseCode) !== 200 || !result?.payload?.messagesId) {
+          this.whatsappError = result?.responseMessage || 'WhatsApp did not confirm the receipt. Check before retrying.';
+          return;
+        }
+        this.whatsappSuccess = 'WhatsApp accepted receipt ' + receipt.receiptNumber + ' for sending.';
+        dialog.close();
+      },
+      error: error => {
+        this.whatsappError = error.error?.responseMessage || 'Could not confirm submission. Check WhatsApp before retrying.';
+      }
+    });
+  }
+
+  downloadReceipt(receiptNumber: string): void {
+    const number = String(receiptNumber ?? '').trim();
+    if (!number || this.downloadingReceipts.has(receiptNumber)) return;
+
+    this.downloadError = '';
+    this.downloadingReceipts.add(receiptNumber);
+    this.schoolReceiptListService.downloadSchoolPaymentReceipt(number).pipe(
+      takeUntil(this.destroy$),
+      finalize(() => this.downloadingReceipts.delete(receiptNumber))
+    ).subscribe({
+      next: pdf => {
+        if (!pdf.size || !pdf.type.toLowerCase().startsWith('application/pdf')) {
+          this.downloadError = `The server did not return a PDF for receipt ${number}.`;
+          return;
+        }
+        const url = URL.createObjectURL(pdf);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Fee_Receipt_${number.replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: error => {
+        this.downloadError = error.status === 404 ? `Receipt ${number} was not found.`
+          : error.status === 409 ? 'Configure one active school receipt header before downloading.'
+          : error.status === 401 || error.status === 403 ? 'Please sign in again to download receipts.'
+          : `Could not download receipt ${number}. Please try again.`;
+      }
+    });
   }
 
   printReceipt(): void {

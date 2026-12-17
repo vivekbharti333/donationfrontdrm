@@ -22,6 +22,7 @@ export class AddReceiptHeaderComponent implements OnInit, OnDestroy {
   public superadminForm!: FormGroup;
   public addInvoiceHeaderForm!: FormGroup;
   public loading = false;
+  readingLogo = false;
   public superadminList: any;
   public invoiceHeaderList: any;
   public isInvoiceHeaderExists = false;
@@ -211,27 +212,38 @@ export class AddReceiptHeaderComponent implements OnInit, OnDestroy {
   }
 
 
-  onFileSelected(event: any) {
-    const selectedFile = event.target.files?.[0];
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file || this.readingLogo) return;
 
-    if (selectedFile) {
-      if (!selectedFile.type?.startsWith('image/')) {
-        this.showError('Please select a valid image file.');
-        event.target.value = '';
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (event: any) => {
-        const imageDataUrl = String(event.target.result || '');
-        this.releaseLogoObjectUrl();
-        this.addInvoiceHeaderForm.patchValue({
-          companyLogo: imageDataUrl
-        });
-        this.logo = imageDataUrl;
-        this.logoLoadError = false;
-      };
-      reader.readAsDataURL(selectedFile);
-    }
+    const rejectLogo = () => {
+      input.value = '';
+      this.showError('Please select a valid PNG, JPG or JPEG logo.');
+    };
+    if (!/\.(png|jpe?g)$/i.test(file.name)) return rejectLogo();
+
+    this.readingLogo = true;
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      this.readingLogo = false;
+      const data = String(reader.result || '');
+      const encoded = data.slice(data.indexOf(',') + 1);
+      // Verify the file signature even when a different image was renamed.
+      const png = /\.png$/i.test(file.name);
+      const signature = png ? '89504e470d0a1a0a' : 'ffd8ff';
+      const header = Array.from(atob(encoded.slice(0, 12)), byte =>
+        byte.charCodeAt(0).toString(16).padStart(2, '0')
+      ).join('');
+      if (!header.startsWith(signature)) return rejectLogo();
+
+      const companyLogo = 'data:image/' + (png ? 'png' : 'jpeg') + ';base64,' + encoded;
+      this.releaseLogoObjectUrl();
+      this.addInvoiceHeaderForm.patchValue({ companyLogo });
+      this.logo = companyLogo;
+      this.logoLoadError = false;
+    };
+    reader.readAsDataURL(file);
   }
 
   onStampSelected(event: any): void {
@@ -383,6 +395,7 @@ export class AddReceiptHeaderComponent implements OnInit, OnDestroy {
 
 
   saveInvoiceHeader() {
+    if (this.readingLogo) return;
     // if (this.addInvoiceHeaderForm.invalid) {
     //   this.addInvoiceHeaderForm.markAllAsTouched();
     //   this.showError('Please complete all required fields with valid information.');

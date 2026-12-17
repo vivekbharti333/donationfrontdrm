@@ -23,6 +23,22 @@ export class SchoolReceiptListService {
     this.loginUser = this.authenticationService.getLoginUser();
   }
 
+  sendSchoolReceiptWhatsApp(receiptNumber: string, mobileNumber: string, language: string, bodyVariables: string[]) {
+    const user = this.authenticationService.getLoginUser();
+    const superadminId = user?.superadminId || user?.superAdminId || this.cookieService.get('superadminId') || undefined;
+    return this.http.post<{ responseCode: number; responseMessage?: string; payload?: { messagesId?: string } }>(
+      Constant.Site_Url + 'sendSchoolReceiptWhatsApp',
+      { payload: { superadminId, receiptNumber, mobileNumber, language, bodyVariables } }
+    );
+  }
+
+  downloadSchoolPaymentReceipt(receiptNumber: string): Observable<Blob> {
+    return this.http.get(Constant.Site_Url + 'downloadSchoolPaymentReceipt', {
+      params: { receiptNumber },
+      responseType: 'blob'
+    });
+  }
+
   getReceiptDetails(studentSearchForm:any) {
 	const currentUser = this.authenticationService.getLoginUser();
 	const token = currentUser?.token || this.cookieService.get('token');

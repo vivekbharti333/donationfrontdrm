@@ -25,7 +25,7 @@ export class WebstorgeService {
   public Logout(): void {
     localStorage.removeItem('authorized');
     localStorage.removeItem('loginTime');
-    this.cookieService.deleteAll();
+    this.cookieService.deleteAll('/');
     this.router.navigate(['/signin']);
   }
 }

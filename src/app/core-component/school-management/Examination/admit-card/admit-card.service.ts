@@ -1,3 +1,4 @@
+import { requestGradeDetails } from '../../grade-details.request';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { CookieService } from 'ngx-cookie-service';
@@ -22,7 +23,9 @@ export class AdmitCardService {
       ...(filters.studentAcademicId ? {studentAcademicId: Number(filters.studentAcademicId)} : {})});
   }
   getExamDetails(): Observable<any> { return this.post('getExamDetails', {status: 'ACTIVE'}); }
-  getGradeDetails(): Observable<any> { return this.post('getGradeDetails', {}); }
+  getGradeDetails(): Observable<any> {
+    return requestGradeDetails(this.http, this.cookies);
+  }
   getStudentAcademicDetails(): Observable<any> { return this.post('getStudentAcademicDetails', {}); }
   getInvoiceHeaderList(): Observable<any> {
     return this.post('getInvoiceHeaderList', {requestFor: 'BYSUPERADMINID',

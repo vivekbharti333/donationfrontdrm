@@ -73,16 +73,16 @@ export class SigninComponent {
               // Get a cookie
               let expiredDate = new Date();
               expiredDate.setDate(expiredDate.getDate() + 1);
-              this.cookieService.set('loginDetails', JSON.stringify(response['payload']), expiredDate);
+              this.cookieService.set('loginDetails', JSON.stringify(response['payload']), expiredDate, '/');
 
-              this.cookieService.set('loginId', response['payload']['loginId'], expiredDate);
-              this.cookieService.set('firstName', response['payload']['firstName'], expiredDate);
-              this.cookieService.set('lastName', response['payload']['lastName'], expiredDate);
-              this.cookieService.set('roleType', response['payload']['roleType'], expiredDate);
-              this.cookieService.set('teamLeaderId', response['payload']['teamLeaderId'], expiredDate);
-              this.cookieService.set('superadminId', response['payload']['superadminId'], expiredDate);
-              this.cookieService.set('token', response['payload']['token'], expiredDate);
-              this.cookieService.set('service', this.serviceName(response['payload']['service']), expiredDate);
+              this.cookieService.set('loginId', response['payload']['loginId'], expiredDate, '/');
+              this.cookieService.set('firstName', response['payload']['firstName'], expiredDate, '/');
+              this.cookieService.set('lastName', response['payload']['lastName'], expiredDate, '/');
+              this.cookieService.set('roleType', response['payload']['roleType'], expiredDate, '/');
+              this.cookieService.set('teamLeaderId', response['payload']['teamLeaderId'], expiredDate, '/');
+              this.cookieService.set('superadminId', String(response['payload']['superadminId'] ?? '').trim(), expiredDate, '/');
+              this.cookieService.set('token', response['payload']['token'], expiredDate, '/');
+              this.cookieService.set('service', this.serviceName(response['payload']['service']), expiredDate, '/');
 
               this.getApplicaionHeaderDetails(response['payload']['superadminId']);
 

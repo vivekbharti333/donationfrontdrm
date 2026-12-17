@@ -1,3 +1,4 @@
+import { requestGradeDetails } from '../../grade-details.request';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { CookieService } from 'ngx-cookie-service';
@@ -53,7 +54,9 @@ export class ExamScheduleService {
     return this.post('getExamSubject', { superadminId: this.superadminId, status: 'ACTIVE' });
   }
 
-  getGradeDetails(): Observable<any> { return this.post('getGradeDetails', { superadminId: this.superadminId }); }
+  getGradeDetails(): Observable<any> {
+    return requestGradeDetails(this.http, this.cookieService);
+  }
 
   private schedulePayload(schedule: any): any {
     return {

@@ -1,3 +1,4 @@
+import { requestGradeDetails } from '../../grade-details.request';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -37,7 +38,7 @@ export class GradeSubjectService {
   }
 
   getGradeDetails(): Observable<any> {
-    return this.post('getGradeDetails', { superadminId: this.superadminId });
+    return requestGradeDetails(this.http, this.cookieService);
   }
 
   addExamGradeSubject(mapping: any): Observable<any> {

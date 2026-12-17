@@ -63,7 +63,7 @@
                     </div>
                     <div class="input-blocks mb-0">
                       <div class="image-upload mb-0">
-                        <input type="file" class="form-control" id="companyLogo" accept="image/*" (change)="onFileSelected($event)" />
+                        <input type="file" class="form-control" id="companyLogo" accept=".png,.jpg,.jpeg" [disabled]="readingLogo" (change)="onFileSelected($event)" />
                         <div class="image-uploads">
                           <h4>Change Image</h4>
                         </div>
@@ -107,7 +107,7 @@
                 <div class="row">
                     <!-- <div class="col-sm-2 form-group">
                         <label class="form-label">Logo</label>
-                        <input class="form-control" type="file" (change)="onFileSelected($event)" accept="image/*">
+                        <input class="form-control" type="file" (change)="onFileSelected($event)" accept=".png,.jpg,.jpeg" [disabled]="readingLogo">
                     </div> -->
                     <div class="col-sm-2 form-group">
                         <label class="form-label">Invoice Initial</label>
@@ -287,7 +287,7 @@
         </div>
     </div>
     <div class="text-mid mb-3">
-        <button type="submit" class="btn btn-submit save-button" [disabled]="loading">
+        <button type="submit" class="btn btn-submit save-button" [disabled]="loading || readingLogo">
             <span *ngIf="loading" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
             {{ loading ? 'Saving…' : 'Save Organization Info' }}
         </button>

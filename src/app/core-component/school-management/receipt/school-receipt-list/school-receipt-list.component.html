@@ -20,12 +20,32 @@
       <div><h2>Receipt History</h2><span>{{ totalData }} receipt{{ totalData === 1 ? '' : 's' }}</span></div>
       <div class="quick-search"><i class="feather icon-search"></i><input type="search" [(ngModel)]="searchDataValue" (ngModelChange)="searchData($event)" placeholder="Search loaded receipts..."></div>
     </div>
+    <div *ngIf="downloadError" class="alert alert-danger mx-3" role="alert">{{ downloadError }}</div>
+    <div *ngIf="whatsappSuccess" class="alert alert-success mx-3" role="status">{{ whatsappSuccess }}</div>
     <div *ngIf="isLoading" class="table-state"><span class="spinner-border spinner-border-sm"></span> Loading receipts...</div>
     <div *ngIf="!isLoading && errorMessage" class="table-state error">{{ errorMessage }}</div>
     <div class="table-scroll" *ngIf="!isLoading && !errorMessage">
       <table matSort (matSortChange)="sortData($event)">
         <thead><tr><th>#</th><th mat-sort-header="receiptNumber">Receipt No.</th><th mat-sort-header="studentName">Student</th><th mat-sort-header="admissionNo">Admission No.</th><th mat-sort-header="grade">Class</th><th mat-sort-header="paymentDate">Payment Date</th><th mat-sort-header="paymentMode">Mode</th><th mat-sort-header="netAmount">Paid Amount</th><th mat-sort-header="status">Status</th><th>Action</th></tr></thead>
-        <tbody><tr *ngFor="let data of tableData; let i = index"><td>{{ serialNumberArray[i] }}</td><td><strong>{{ data.receiptNumber || '—' }}</strong></td><td>{{ data.studentName || '—' }}</td><td>{{ data.admissionNo || '—' }}</td><td>{{ data.grade || '—' }}<span *ngIf="data.gradeSection"> - {{ data.gradeSection }}</span></td><td>{{ data.paymentDate | date:'dd-MM-yyyy | HH:mm' }}</td><td>{{ data.paymentMode || '—' }}</td><td class="amount">₹ {{ data.netAmount || 0 | number:'1.2-2' }}</td><td><span class="status-pill" [class.partial]="data.status === 'PARTIAL'" [class.cancelled]="data.status === 'CANCELLED' || data.status === 'CANCEL'">{{ data.status || '—' }}</span></td><td><button type="button" class="view-button" title="View receipt" (click)="openReceipt(receiptDialogTemplate, data)"><i class="feather icon-eye"></i></button></td></tr><tr *ngIf="tableData.length === 0"><td colspan="10" class="empty-row">No receipts match the selected filters.</td></tr></tbody>
+        <tbody><tr *ngFor="let data of tableData; let i = index"><td>{{ serialNumberArray[i] }}</td><td><strong>{{ data.receiptNumber || '—' }}</strong></td><td>{{ data.studentName || '—' }}</td><td>{{ data.admissionNo || '—' }}</td><td>{{ data.grade || '—' }}<span *ngIf="data.gradeSection"> - {{ data.gradeSection }}</span></td><td>{{ data.paymentDate | date:'dd-MM-yyyy | HH:mm' }}</td><td>{{ data.paymentMode || '—' }}</td><td class="amount">₹ {{ data.netAmount || 0 | number:'1.2-2' }}</td><td><span class="status-pill" [class.partial]="data.status === 'PARTIAL'" [class.cancelled]="data.status === 'CANCELLED' || data.status === 'CANCEL'">{{ data.status || '—' }}</span></td><td>
+          <div class="receipt-actions">
+            <button type="button" class="view-button" title="View receipt" (click)="openReceipt(receiptDialogTemplate, data)">
+              <i class="feather icon-eye" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="view-button download-button" title="Download receipt PDF"
+              [attr.aria-label]="'Download receipt ' + data.receiptNumber + ' as PDF'"
+              [disabled]="!data.receiptNumber || downloadingReceipts.has(data.receiptNumber)"
+              (click)="downloadReceipt(data.receiptNumber)">
+              <span *ngIf="downloadingReceipts.has(data.receiptNumber)" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+              <i *ngIf="!downloadingReceipts.has(data.receiptNumber)" class="feather icon-download" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="view-button whatsapp-button" title="Send receipt on WhatsApp"
+              aria-haspopup="dialog" [attr.aria-label]="'Send receipt ' + data.receiptNumber + ' on WhatsApp'"
+              [disabled]="sendingWhatsApp || !canSendReceipt(data)" (click)="openWhatsApp(receiptWhatsApp, data)">
+              <i class="fab fa-whatsapp" aria-hidden="true"></i>
+            </button>
+          </div>
+        </td></tr><tr *ngIf="tableData.length === 0"><td colspan="10" class="empty-row">No receipts match the selected filters.</td></tr></tbody>
       </table>
     </div>
     <div class="pagination-wrap" *ngIf="!isLoading && totalData"><app-custom-pagination></app-custom-pagination></div>
@@ -43,4 +63,27 @@
     <footer class="list-contact-footer"><span>{{ invoiceHeader?.website || '' }}</span><span>{{ invoiceHeader?.mobileNo || '' }}</span><span>{{ invoiceHeader?.emailId || '' }}</span><em>Thank you for your payment!</em></footer>
   </article></mat-dialog-content>
   <mat-dialog-actions align="end" class="receipt-dialog-actions"><button type="button" class="receipt-close-button" mat-dialog-close>Close</button><button type="button" class="receipt-print-button" (click)="printReceipt()"><i class="feather icon-printer"></i> Print Receipt</button></mat-dialog-actions>
+</ng-template>
+<ng-template #receiptWhatsApp let-receipt>
+  <h2 mat-dialog-title id="receipt-whatsapp-title">Send receipt on WhatsApp</h2>
+  <form (ngSubmit)="sendWhatsApp(receipt)">
+    <mat-dialog-content>
+      <p><strong>{{ receipt.studentName }}</strong> · Receipt {{ receipt.receiptNumber }}</p>
+      <label class="form-label" for="fee-mobile">WhatsApp mobile number</label>
+      <input id="fee-mobile" class="form-control" name="mobile" type="tel" required
+        [(ngModel)]="whatsappMobile" [disabled]="sendingWhatsApp" placeholder="+91 98765 43210"
+        aria-describedby="fee-mobile-help" [attr.aria-invalid]="!validWhatsAppMobile">
+      <small id="fee-mobile-help" [class.text-danger]="!validWhatsAppMobile">
+        {{ validWhatsAppMobile ? 'Changes apply only to this send. The saved contact stays the same.' :
+          'Enter the mobile number with its country code.' }}
+      </small>
+      <div *ngIf="whatsappError" role="alert" class="alert alert-danger mt-3">{{ whatsappError }}</div>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end" class="gap-2">
+      <button type="button" class="btn btn-secondary" mat-dialog-close [disabled]="sendingWhatsApp">Cancel</button>
+      <button type="submit" class="btn btn-success" [disabled]="sendingWhatsApp || !validWhatsAppMobile">
+        {{ sendingWhatsApp ? 'Sending…' : 'Send PDF' }}
+      </button>
+    </mat-dialog-actions>
+  </form>
 </ng-template>

@@ -33,7 +33,7 @@ export class WhatsAppTemplatesComponent {
   private templateListRequest?: Subscription;
   readonly purposeOptions = [
     'DONATION_RECEIPT', 'DONATION_REMINDER', 'PAYMENT_LINK', 'PAYMENT_RECEIPT',
-    'INVOICE', 'FEE_RECEIPT', 'FEE_REMINDER', 'ADMISSION_CONFIRMATION',
+    'INVOICE', 'SCHOOL_FEE_RECEIPT', 'FEE_REMINDER', 'ADMISSION_CONFIRMATION',
     'ATTENDANCE_NOTIFICATION', 'THANK_YOU', 'OTP', 'MARKETING'
   ];
   purposeTemplate?: { templateId: string; templateName: string; language: string;

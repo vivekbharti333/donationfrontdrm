@@ -32,7 +32,7 @@ export class AuthenticationService {
 
   logOut() {
     this.cookieService.delete('loginDetails');
-    this.cookieService.deleteAll();
+    this.cookieService.deleteAll('/');
     sessionStorage.clear();
     localStorage.clear();
     this.router.navigate([routes.signIn]);

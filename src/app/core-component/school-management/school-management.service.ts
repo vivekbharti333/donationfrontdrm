@@ -1,3 +1,4 @@
+import { requestGradeDetails } from './grade-details.request';
 import { Injectable, OnInit } from '@angular/core';
 import { Observable } from 'rxjs';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -485,17 +486,7 @@ export class SchoolManagementService {
   }
 
   getGradeDetails(): Observable<any> {
-    const token = this.cookieService.get('token');
-    const currentUser = this.authenticationService.getLoginUser();
-    const request = {
-      payload: {
-        superadminId: currentUser?.superadminId || this.cookieService.get('superadminId')
-      }
-    };
-    const options = token
-      ? { headers: new HttpHeaders({ Authorization: `Bearer ${token}` }) }
-      : {};
-    return this.http.post<any>(Constant.Site_Url + 'getGradeDetails', request, options);
+    return requestGradeDetails(this.http, this.cookieService);
   }
 
   addGrade(grade: any): Observable<any> {
