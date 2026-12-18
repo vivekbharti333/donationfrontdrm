@@ -10,6 +10,9 @@
       </div>
     </div>
     <div class="operation-options">
+      <button type="button" [class.selected]="selectedOperation === 'payroll'" (click)="selectOperation('payroll')">
+        <i class="feather icon-briefcase"></i><span><strong>Payroll permissions</strong><small>Manage payroll menu access</small></span>
+      </button>
       <button type="button" [class.selected]="selectedOperation === 'role'" (click)="selectOperation('role')">
         <i class="feather icon-user-check"></i><span><strong>Change role</strong><small>Update a user's access level</small></span>
       </button>
@@ -26,7 +29,31 @@
        class="access-grid selected-card-container"
        *ngIf="selectedOperation"
        tabindex="-1"
-       [attr.aria-label]="selectedOperation === 'password' ? 'Change password form' : selectedOperation === 'teamLeader' ? 'Set team leader form' : 'Change role form'">
+       [attr.aria-label]="selectedOperation === 'payroll' ? 'Payroll permissions form' : selectedOperation === 'password' ? 'Change password form' : selectedOperation === 'teamLeader' ? 'Set team leader form' : 'Change role form'">
+    <form *ngIf="selectedOperation === 'payroll'" class="access-card access-card--wide" [formGroup]="payrollForm" (ngSubmit)="savePayrollPermissions()">
+      <div class="card-heading">
+        <span class="card-icon card-icon--role"><i class="feather icon-briefcase"></i></span>
+        <div><h2>Payroll permissions</h2><p>Choose which payroll pages appear in the user's menu.</p></div>
+      </div>
+      <div class="form-stack">
+        <div class="field-group">
+          <label for="payroll-user">User <span>*</span></label>
+          <mat-select id="payroll-user" class="control-select" formControlName="loginId" placeholder="Choose a user"
+            (selectionChange)="loadPayrollPermissions($event.value)">
+            <mat-option *ngFor="let user of userList" [value]="user.loginId">{{ user.firstName }} {{ user.lastName }}</mat-option>
+          </mat-select>
+        </div>
+        <div class="field-group" *ngIf="payrollForm.value.loginId">
+          <label>Payroll permissions</label>
+          <app-permission-picker [control]="payrollForm.get('permissions')" [options]="payrollPermissions"></app-permission-picker>
+          <small>Payroll APIs require a superadmin or main admin account.</small>
+        </div>
+      </div>
+      <button type="submit" class="action-button" [disabled]="payrollForm.invalid || !payrollForm.get('permissions')?.dirty || activeAction !== null">
+        <i class="feather icon-check"></i>{{ activeAction === 'payroll' ? 'Saving…' : 'Save permissions' }}
+      </button>
+    </form>
+
     <form *ngIf="selectedOperation === 'role'" class="access-card access-card--wide" [formGroup]="changeUserRoleForm" (ngSubmit)="changeUserRole()">
       <div class="card-heading">
         <span class="card-icon card-icon--role"><i class="feather icon-user-check"></i></span>

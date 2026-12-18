@@ -145,6 +145,44 @@ export class SidebarService {
           ],
         },
          {
+          menuValue: 'Payroll',
+          hasSubRoute: true,
+          showSubRoute: false,
+          icon: 'briefcase',
+          subMenus: [
+            {
+              menuValue: 'Salary Details',
+              route: routes.userSalaryDetails,
+              permission: 'user-salary-details',
+            },
+            {
+              menuValue: 'Payroll Policy',
+              route: routes.payrollPolicy,
+              permission: 'payroll-policy',
+            },
+            {
+              menuValue: 'Leave Details',
+              route: routes.userLeaveDetails,
+              permission: 'user-leave-details',
+            },
+            {
+              menuValue: 'Monthly Payroll',
+              route: routes.userMonthlyPayroll,
+              permission: 'user-monthly-payroll',
+            },
+            {
+              menuValue: 'Shift Details',
+              route: routes.shiftDetails,
+              permission: 'shift-details',
+            },
+            {
+              menuValue: 'Shift Assignments',
+              route: routes.userShiftMapping,
+              permission: 'user-shift-mapping',
+            },
+          ],
+        },
+        {
           menuValue: 'Attendance Management',
           hasSubRoute: true,
           showSubRoute: false,

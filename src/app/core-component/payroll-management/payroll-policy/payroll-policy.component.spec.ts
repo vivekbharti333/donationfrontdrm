@@ -1,0 +1,65 @@
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { CookieService } from 'ngx-cookie-service';
+import { Constant } from 'src/app/core/constant/constants';
+import { PayrollPolicyComponent } from './payroll-policy.component';
+
+describe('PayrollPolicyComponent', () => {
+  let component: PayrollPolicyComponent;
+  let http: HttpTestingController;
+  const lookup = () => http.expectOne(Constant.Site_Url + 'getPayrollPolicy');
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [PayrollPolicyComponent, HttpClientTestingModule],
+      providers: [{ provide: CookieService, useValue: {
+        get: (key: string) => key === 'roleType' ? 'SUPERADMIN' : '42'
+      } }]
+    });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(PayrollPolicyComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => http.verify());
+
+  it('saves an overnight policy once and refreshes the current period', () => {
+    const initial = lookup();
+    expect(initial.request.body).toEqual({ payload: { superadminId: '42' } });
+    initial.flush({ responseCode: 204 });
+    component.form.patchValue({ shiftStartTime: '22:00', shiftEndTime: '06:00', effectiveFrom: '2026-12-01' });
+    component.toggleDay('SATURDAY');
+    component.addPayrollPolicy();
+    component.addPayrollPolicy();
+    const save = http.expectOne(Constant.Site_Url + 'addPayrollPolicy');
+    expect(save.request.method).toBe('POST');
+    expect(save.request.body.payload).toEqual(jasmine.objectContaining({
+      superadminId: '42', weeklyOff: 'SUNDAY,SATURDAY', effectiveTo: null
+    }));
+    save.flush({ responseCode: 200 });
+    lookup().flush({ responseCode: 200, payload: save.request.body.payload });
+    expect(component.current?.effectiveFrom).toBe('2026-12-01');
+    expect(component.form.controls.effectiveFrom.value).toBe('');
+    expect(component.form.controls.weeklyOff.value).toEqual(['SUNDAY', 'SATURDAY']);
+  });
+
+  it('blocks invalid thresholds and overlapping dates', () => {
+    lookup().flush({ responseCode: 200, payload: {
+      ...component.form.getRawValue(), weeklyOff: null, effectiveFrom: '2026-12-01', effectiveTo: '2026-12-31'
+    } });
+    component.form.patchValue({ effectiveFrom: '2026-12-31' });
+    component.addPayrollPolicy();
+    expect(component.validationError).toBeTruthy();
+    component.form.patchValue({ effectiveFrom: '2027-01-01', halfDayHours: 8 });
+    component.addPayrollPolicy();
+    expect(component.validationError).toBeTruthy();
+  });
+
+  it('blocks saving after a failed lookup', () => {
+    lookup().flush({ responseCode: 403, responseMessage: 'Access denied' });
+    component.form.patchValue({ effectiveFrom: '2027-01-01' });
+    component.addPayrollPolicy();
+    expect(component.loadError).toBe('Access denied');
+  });
+});

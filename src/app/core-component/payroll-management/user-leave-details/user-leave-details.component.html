@@ -1,0 +1,85 @@
+<header>
+  <span>Payroll</span>
+  <h1>Leave Details</h1>
+  <p>Record time off and review an employee’s leave history.</p>
+</header>
+<section class="employee">
+  <div>
+    <label for="employee">Employee</label>
+    <p-dropdown inputId="employee" [options]="employees" optionLabel="label" [filter]="true"
+      filterBy="label" filterPlaceholder="Search by name or ID" [showClear]="true" appendTo="body"
+      [placeholder]="loadingUsers ? 'Loading employees…' : 'Search by name or ID'"
+      [style]="{width:'100%'}" [disabled]="loadingUsers || saving || !!usersError"
+      [ngModel]="employee" (ngModelChange)="selectEmployee($event)"></p-dropdown>
+  </div>
+  <p *ngIf="usersError" role="alert">{{ usersError }} <button (click)="loadEmployees()">Retry</button></p>
+  <p *ngIf="!loadingUsers && !usersError && !employees.length">No active employees found.</p>
+  <div class="summary" *ngIf="employee">
+    <strong>{{ employee.name }}</strong>
+    {{ employee.roleType.split('_').join(' ') | titlecase }} · ID {{ employee.id }}
+  </div>
+</section>
+<div class="layout">
+  <section>
+    <h2><i class="fas fa-calendar-plus"></i>New leave request</h2>
+    <form [formGroup]="form" (ngSubmit)="addUserLeaveDetails()">
+      <fieldset [disabled]="!employee || saving">
+        <div class="fields">
+          <label>Leave type
+            <select formControlName="leaveType">
+              <option *ngFor="let type of types" [value]="type">{{ type.replace('_', ' ') | titlecase }}</option>
+            </select>
+          </label>
+          <label>Payment
+            <select formControlName="isPaid">
+              <option [ngValue]="true">Paid</option>
+              <option [ngValue]="false">Unpaid</option>
+            </select>
+          </label>
+          <label>From date<input type="date" formControlName="fromDate" required></label>
+          <label>To date<input type="date" formControlName="toDate" [min]="form.controls.fromDate.value" required></label>
+        </div>
+        <div class="duration">
+          <label><input type="checkbox" formControlName="halfDay"> Half day</label>
+          <strong>{{ periodError ? '—' : totalDays }} {{ totalDays === 1 ? 'day' : 'days' }}</strong>
+        </div>
+        <p>Full days include weekends and holidays.</p>
+        <label>Reason <span>(optional)</span>
+          <textarea formControlName="reason" rows="3" maxlength="500" placeholder="Enter a reason for leave"></textarea>
+        </label>
+        <p role="alert" *ngIf="form.touched && form.invalid">Enter both leave dates.</p>
+        <p role="alert" *ngIf="periodError || saveError">{{ periodError || saveError }}</p>
+        <p class="saved" role="status" *ngIf="success">{{ success }}</p>
+        <footer>
+          <button type="button" (click)="resetDraft()">Reset</button>
+          <button class="primary" type="submit">{{ saving ? 'Saving…' : 'Submit Leave' }}</button>
+        </footer>
+      </fieldset>
+    </form>
+  </section>
+  <section>
+    <h2><i class="fas fa-history"></i>Leave history</h2>
+    <form [formGroup]="filters" (ngSubmit)="getUserLeaveDetails()">
+      <fieldset class="filters" [disabled]="!employee || saving">
+        <label>From<input type="date" formControlName="fromDate"></label>
+        <label>To<input type="date" formControlName="toDate"></label>
+        <button class="apply" type="submit">Apply</button>
+        <button type="button" (click)="filters.reset(); getUserLeaveDetails()">Clear</button>
+      </fieldset>
+    </form>
+    <p class="empty" *ngIf="!employee">Select an employee to view leave history.</p>
+    <p *ngIf="loading" role="status">Loading leave history…</p>
+    <p *ngIf="lookupError" role="alert">{{ lookupError }}</p>
+    <p class="empty" *ngIf="employee && !loading && !lookupError && !history.length">No leave records found.</p>
+    <article *ngFor="let item of history">
+      <div class="row-title">
+        <strong>{{ item.leaveType.split('_').join(' ') | titlecase }}</strong>
+        <span class="status" [class.approved]="item.approvalStatus === 'APPROVED'"
+          [class.rejected]="item.approvalStatus === 'REJECTED'">{{ item.approvalStatus | titlecase }}</span>
+      </div>
+      <div>{{ item.fromDate | date:'dd MMM yyyy' }} – {{ item.toDate | date:'dd MMM yyyy' }}</div>
+      <b>{{ item.totalDays }} {{ item.totalDays === 1 ? 'day' : 'days' }} · {{ item.isPaid ? 'Paid' : 'Unpaid' }}</b>
+      <p *ngIf="item.reason">{{ item.reason }}</p>
+    </article>
+  </section>
+</div>

@@ -7,7 +7,7 @@
 .picker-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
 .picker-heading h2 { margin: 0 0 4px; color: var(--ink); font-size: 18px; }
 .picker-heading p { margin: 0; color: var(--muted); font-size: 13px; }
-.operation-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.operation-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .operation-options button { display: flex; align-items: center; gap: 12px; min-height: 82px; padding: 15px 16px; border: 1px solid #e1e6ec; border-radius: 14px; background: #fff; color: var(--ink); text-align: left; box-shadow: 0 3px 12px rgba(23, 34, 49, .035); transition: transform .15s, border-color .15s, background .15s, box-shadow .15s; }
 .operation-options button:hover { transform: translateY(-2px); border-color: #ffc58f; background: #fffaf5; box-shadow: 0 9px 20px rgba(255, 159, 67, .11); }
 .operation-options button.selected { border-color: var(--brand); background: #fff6ed; box-shadow: 0 0 0 3px rgba(255, 159, 67, .12), 0 9px 22px rgba(255, 159, 67, .1); }

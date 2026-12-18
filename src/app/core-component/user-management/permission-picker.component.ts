@@ -12,6 +12,7 @@ const icons: Record<string, string> = {
   'Donation Program': 'fa-layer-group',
   'Campaign Management': 'fa-bullhorn',
   'School Management': 'fa-graduation-cap',
+  'Payroll': 'fa-briefcase',
   'User Attendance': 'fa-user-check',
   'Student Attendance': 'fa-clipboard-check',
 };

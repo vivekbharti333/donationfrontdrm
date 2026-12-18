@@ -1,0 +1,73 @@
+<header>
+  <span>Payroll</span>
+  <h1>Payroll Policy</h1>
+  <p>Set the standard shift, attendance thresholds and leave rules for your organisation.</p>
+</header>
+<p *ngIf="success" class="success" role="status">{{ success }}</p>
+<p *ngIf="loading" role="status">Loading payroll policy…</p>
+<p *ngIf="loadError" role="alert">{{ loadError }} <button (click)="getPayrollPolicy()">Retry</button></p>
+<div class="layout" *ngIf="!loading && !loadError">
+  <form [formGroup]="form" (ngSubmit)="addPayrollPolicy()">
+    <fieldset [disabled]="saving">
+      <h2><i class="fas fa-calendar-alt"></i>{{ current ? 'New policy period' : 'Policy details' }}</h2>
+      <div class="fields">
+        <label class="wide">Calculation method
+          <select formControlName="calculationType">
+            <option *ngFor="let method of methods" [value]="method">{{ method.replace('_', ' ') | titlecase }}</option>
+            <option *ngIf="current && !methods.includes(current.calculationType)" [value]="current.calculationType">{{ current.calculationType }}</option>
+          </select>
+        </label>
+        <label>Effective from<input type="date" formControlName="effectiveFrom" required></label>
+        <label>Effective to <span>(optional)</span><input type="date" formControlName="effectiveTo"></label>
+      </div>
+      <p class="hint" *ngIf="current && !current.effectiveTo">Saving ends the current policy one day before the new start date.</p>
+      <h2><i class="fas fa-clock"></i>Shift & attendance</h2>
+      <div class="fields">
+        <label>Shift starts<input type="time" formControlName="shiftStartTime"></label>
+        <label>Shift ends<input type="time" formControlName="shiftEndTime"></label>
+        <label>Working hours<input type="number" min="0.01" step="0.01" formControlName="workingHours"></label>
+        <label>Grace period (minutes)<input type="number" min="0" step="1" formControlName="graceMinutes"></label>
+        <label>Full-day hours<input type="number" min="0.01" step="0.01" formControlName="fullDayHours"></label>
+        <label>Half-day hours<input type="number" min="0.01" step="0.01" formControlName="halfDayHours"></label>
+      </div>
+      <p *ngIf="shiftMinutes">Shift duration including breaks · {{ shiftMinutes / 60 | number:'1.0-2' }} hours
+        <span *ngIf="form.controls.shiftEndTime.value < form.controls.shiftStartTime.value"> · Ends next day</span>
+      </p>
+      <h2><i class="fas fa-calendar-check"></i>Leave & overtime</h2>
+      <strong>Weekly days off</strong>
+      <div class="days">
+        <button type="button" *ngFor="let day of days" [attr.aria-label]="day"
+          [attr.aria-pressed]="form.controls.weeklyOff.value.includes(day)" (click)="toggleDay(day)">
+          {{ day | slice:0:3 | titlecase }}
+        </button>
+      </div>
+      <div class="fields">
+        <label>Paid leave days per month<input type="number" min="0" step="0.01" formControlName="paidLeavePerMonth"></label>
+        <label class="check"><input type="checkbox" formControlName="overtimeAllowed"> Allow overtime</label>
+      </div>
+      <p role="alert" *ngIf="validationError || saveError">{{ validationError || saveError }}</p>
+      <p role="alert" *ngIf="form.touched && form.invalid">Complete the highlighted fields. Use whole minutes and up to two decimal places for hours and leave.</p>
+      <footer>
+        <button type="button" (click)="resetDraft()">Reset</button>
+        <button class="primary" type="submit">{{ saving ? 'Saving…' : 'Save Policy' }}</button>
+      </footer>
+    </fieldset>
+  </form>
+  <aside>
+    <h2>Current policy</h2>
+    <ng-container *ngIf="current as policy; else empty">
+      <p>{{ policy.effectiveFrom | date:'dd MMM yyyy' }} – {{ (policy.effectiveTo | date:'dd MMM yyyy') || 'Ongoing' }}</p>
+      <h3>{{ policy.shiftStartTime }} – {{ policy.shiftEndTime }}</h3>
+      <dl>
+        <dt>Calculation</dt><dd>{{ policy.calculationType.replace('_', ' ') | titlecase }}</dd>
+        <dt>Working hours</dt><dd>{{ policy.workingHours }} h</dd>
+        <dt>Full / half day</dt><dd>{{ policy.fullDayHours }} / {{ policy.halfDayHours }} h</dd>
+        <dt>Grace period</dt><dd>{{ policy.graceMinutes }} min</dd>
+        <dt>Weekly off</dt><dd>{{ (policy.weeklyOff || 'None').split(',').join(', ') | titlecase }}</dd>
+        <dt>Paid leave</dt><dd>{{ policy.paidLeavePerMonth }} days/month</dd>
+        <dt>Overtime</dt><dd>{{ policy.overtimeAllowed ? 'Allowed' : 'Off' }}</dd>
+      </dl>
+    </ng-container>
+    <ng-template #empty><p>No policy is active today.</p></ng-template>
+  </aside>
+</div>

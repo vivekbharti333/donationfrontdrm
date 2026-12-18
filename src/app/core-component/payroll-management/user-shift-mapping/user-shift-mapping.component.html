@@ -1,0 +1,79 @@
+<header>
+  <span>Payroll</span>
+  <h1>Shift Assignments</h1>
+  <p>Assign a shift to an employee and review their schedule.</p>
+</header>
+<section class="employee">
+  <div>
+    <label for="employee">Employee</label>
+    <p-dropdown inputId="employee" [options]="employees" optionLabel="label" [filter]="true"
+      filterBy="label" filterPlaceholder="Search by name or ID" [showClear]="true" appendTo="body"
+      [placeholder]="loadingUsers ? 'Loading employees…' : 'Search by name or ID'"
+      [style]="{width:'100%'}" [disabled]="loadingUsers || saving || !!usersError"
+      [ngModel]="employee" (ngModelChange)="selectEmployee($event)"></p-dropdown>
+  </div>
+  <p *ngIf="usersError" role="alert">{{ usersError }} <button (click)="loadEmployees()">Retry</button></p>
+  <p *ngIf="!loadingUsers && !usersError && !employees.length">No active employees found.</p>
+  <div class="summary" *ngIf="employee">
+    <strong>{{ employee.name }}</strong>
+    {{ employee.roleType.split('_').join(' ') | titlecase }} · ID {{ employee.id }}
+  </div>
+</section>
+<div class="layout">
+  <section>
+    <h2><i class="fas fa-calendar-plus"></i>Assign shift</h2>
+    <p role="alert" *ngIf="shiftError">{{ shiftError }} <button (click)="loadShifts()">Retry</button></p>
+    <p *ngIf="!loadingShifts && !shiftError && !usersError && !shifts.length">Create an active shift in Shift Details first.</p>
+    <form [formGroup]="form" (ngSubmit)="addUserShiftMapping()">
+      <fieldset [disabled]="!employee || saving || loading || !!lookupError || loadingShifts || !shifts.length || !!shiftError">
+        <label>Shift
+          <select formControlName="shiftId">
+            <option [ngValue]="0" disabled>{{ loadingShifts ? 'Loading shifts…' : 'Select a shift' }}</option>
+            <option *ngFor="let shift of shifts" [ngValue]="shift.id">
+              {{ shift.shiftName }} · {{ shift.shiftStartTime }} – {{ shift.shiftEndTime }}
+            </option>
+          </select>
+        </label>
+        <div class="preview" *ngIf="selectedShift as shift">
+          <strong>{{ shift.workingHours }} working hours</strong>
+          <span *ngIf="shift.shiftEndTime < shift.shiftStartTime"> · Ends next day</span>
+          <div>Break {{ shift.breakMinutes }} min · Grace {{ shift.graceMinutes }} min</div>
+        </div>
+        <div class="fields">
+          <label>Effective from<input type="date" formControlName="effectiveFrom" required></label>
+          <label>Effective to <span>(optional)</span>
+            <input type="date" formControlName="effectiveTo" [min]="form.controls.effectiveFrom.value">
+          </label>
+        </div>
+        <p>Leave the end date blank for an ongoing assignment.</p>
+        <p class="notice" *ngIf="previousShift as previous">
+          Saving will end {{ previous.shiftName }} the day before this assignment starts.
+          <span *ngIf="form.controls.effectiveTo.value">The previous shift will not resume automatically.</span>
+        </p>
+        <p role="alert" *ngIf="form.touched && form.invalid">Select a shift and a start date.</p>
+        <p role="alert" *ngIf="periodError || saveError">{{ periodError || saveError }}</p>
+        <p class="saved" role="status" *ngIf="success">{{ success }}</p>
+        <footer>
+          <button type="button" (click)="resetDraft()">Reset</button>
+          <button class="primary" type="submit">{{ saving ? 'Saving…' : 'Assign Shift' }}</button>
+        </footer>
+      </fieldset>
+    </form>
+  </section>
+  <section>
+    <h2><i class="fas fa-history"></i>Assignment history</h2>
+    <p class="empty" *ngIf="!employee">Select an employee to view their shifts.</p>
+    <p *ngIf="loading" role="status">Loading assignments…</p>
+    <p role="alert" *ngIf="lookupError">{{ lookupError }} <button (click)="getUserShiftMapping()">Retry</button></p>
+    <p class="empty" *ngIf="employee && !loading && !lookupError && !history.length">No shifts assigned yet.</p>
+    <article *ngFor="let item of history">
+      <div class="row-title">
+        <strong>{{ item.shiftName }}</strong>
+        <span class="status">{{ item.shiftStartTime }} – {{ item.shiftEndTime }}
+          {{ item.shiftEndTime < item.shiftStartTime ? ' · Next day' : '' }}
+        </span>
+      </div>
+      <div>{{ item.effectiveFrom | date:'dd MMM yyyy' }} – {{ (item.effectiveTo | date:'dd MMM yyyy') || 'Open-ended' }}</div>
+    </article>
+  </section>
+</div>

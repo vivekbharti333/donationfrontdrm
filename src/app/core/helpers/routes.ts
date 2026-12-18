@@ -958,6 +958,29 @@ export class routes {
     return this.commonManagement + '/uses-limit';
   }
 
+  //Payroll Management
+  public static get payrollManagement(): string {
+    return this.core + '/payroll-management';
+  }
+  public static get payrollPolicy(): string {
+    return this.payrollManagement + '/payroll-policy';
+  }
+  public static get userSalaryDetails(): string {
+    return this.payrollManagement + '/user-salary-details';
+  }
+  public static get userLeaveDetails(): string {
+    return this.payrollManagement + '/user-leave-details';
+  }
+  public static get userMonthlyPayroll(): string {
+    return this.payrollManagement + '/user-monthly-payroll';
+  }
+  public static get userShiftMapping(): string {
+    return this.payrollManagement + '/user-shift-mapping';
+  }
+  public static get shiftDetails(): string {
+    return this.payrollManagement + '/shift-details';
+  }
+
   //Donation Management
   public static get donationManagement(): string {
     return this.core + '/donation-management';

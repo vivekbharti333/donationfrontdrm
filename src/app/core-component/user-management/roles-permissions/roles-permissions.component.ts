@@ -1,3 +1,5 @@
+import { payrollPermissions } from '../user-service-permissions';
+import { parsePermissions } from 'src/app/core/helpers/dashboard-permissions';
 import { Component, ElementRef, ViewChild } from '@angular/core';
 import { Sort } from '@angular/material/sort';
 import { MatTableDataSource } from '@angular/material/table';
@@ -30,8 +32,10 @@ export class RolesPermissionsComponent {
 
   @ViewChild('selectedCardContainer') selectedCardContainer?: ElementRef<HTMLElement>;
 
-  public selectedOperation: 'password' | 'teamLeader' | 'role' | null = null;
-  public activeAction: 'password' | 'teamLeader' | 'role' | null = null;
+  public selectedOperation: 'password' | 'teamLeader' | 'role' | 'payroll' | null = null;
+  public activeAction: 'password' | 'teamLeader' | 'role' | 'payroll' | null = null;
+  readonly payrollPermissions = payrollPermissions;
+  public payrollForm!: FormGroup;
   public showPassword = false;
 
   public changePasswordBtnMessage ="Save password";
@@ -206,6 +210,10 @@ export class RolesPermissionsComponent {
   }
 
   createForms() {
+    this.payrollForm = this.fb.group({
+      loginId: ['', Validators.required],
+      permissions: [[]],
+    });
     this.changeUserPasswordForm = this.fb.group({
       loginId: ['', Validators.required],
       password: ['', Validators.required]
@@ -386,11 +394,53 @@ export class RolesPermissionsComponent {
       });
   }
 
+  public loadPayrollPermissions(loginId: string): void {
+    const user = this.userList?.find((item: any) => item.loginId === loginId);
+    const saved = parsePermissions(user?.permissions);
+    const selected = payrollPermissions.filter(option => saved.includes(option.value));
+    this.payrollForm.get('permissions')?.reset(selected.map(option => option.value));
+  }
+
+  public savePayrollPermissions(): void {
+    if (this.payrollForm.invalid || !this.payrollForm.get('permissions')?.dirty || this.activeAction) return;
+    const { loginId, permissions } = this.payrollForm.value;
+    const user = this.userList?.find((item: any) => item.loginId === loginId);
+    if (!user) return;
+
+    const keys = new Set(payrollPermissions.map(option => option.value));
+    const retained = parsePermissions(user.permissions).filter(key => !keys.has(key));
+    const updated = [...retained, ...permissions];
+    this.activeAction = 'payroll';
+    this.payrollForm.disable();
+    this.userManagementService.updateUserDetails({
+      loginId, firstName: user.firstName, lastName: user.lastName,
+      mobileNo: user.mobileNo, permissions: updated
+    }).subscribe({
+      next: response => {
+        const success = Number(response?.responseCode) === 200 && Number(response?.payload?.respCode) === 200;
+        if (success) {
+          user.permissions = JSON.stringify(updated);
+          this.payrollForm.markAsPristine();
+        }
+        this.messageService.add({
+          severity: success ? 'success' : 'error',
+          summary: success ? 'Payroll permissions saved' : 'Unable to save permissions',
+          detail: response?.payload?.respMesg || response?.responseMessage
+        });
+      },
+      error: () => {
+        this.messageService.add({ severity: 'error', summary: 'Unable to save payroll permissions' });
+        this.finishAction('payroll');
+      },
+      complete: () => this.finishAction('payroll')
+    });
+  }
+
   public togglePasswordVisibility(): void {
     this.showPassword = !this.showPassword;
   }
 
-  public selectOperation(operation: 'password' | 'teamLeader' | 'role'): void {
+  public selectOperation(operation: 'password' | 'teamLeader' | 'role' | 'payroll'): void {
     if (this.activeAction) return;
     this.selectedOperation = operation;
 
@@ -401,8 +451,9 @@ export class RolesPermissionsComponent {
     });
   }
 
-  private finishAction(action: 'password' | 'teamLeader' | 'role'): void {
+  private finishAction(action: 'password' | 'teamLeader' | 'role' | 'payroll'): void {
     if (this.activeAction !== action) return;
+    if (action === 'payroll') this.payrollForm.enable();
     this.activeAction = null;
     this.isLoading = false;
     this.changePasswordBtn = false;

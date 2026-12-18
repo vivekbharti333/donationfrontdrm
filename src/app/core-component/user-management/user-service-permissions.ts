@@ -1,5 +1,14 @@
 import { userAttendance } from '../common-management/attendance/attendance-permissions';
 
+export const payrollPermissions = [
+  { value: 'user-salary-details', name: 'Salary Details', group: 'Payroll' },
+  { value: 'payroll-policy', name: 'Payroll Policy', group: 'Payroll' },
+  { value: 'user-leave-details', name: 'Leave Details', group: 'Payroll' },
+  { value: 'user-monthly-payroll', name: 'Monthly Payroll', group: 'Payroll' },
+  { value: 'shift-details', name: 'Shift Details', group: 'Payroll' },
+  { value: 'user-shift-mapping', name: 'Shift Assignments', group: 'Payroll' },
+];
+
 const schoolBasePermissions = [
   { value: 'school-dashboard', name: 'School Dashboard', group: 'Dashboard & Users' },
   { value: 'create-user', name: 'Create User', group: 'Dashboard & Users' },
@@ -21,7 +30,7 @@ const studentAttendancePermissions = [
   { value: 'student-attendence-report', name: 'Attendance Reports', group: 'Student Attendance' },
 ];
 
-const schoolPermissions = [...schoolBasePermissions, ...studentAttendancePermissions];
+const schoolPermissions = [...schoolBasePermissions, ...studentAttendancePermissions, ...payrollPermissions];
 
 const donationPermissions = [
   { value: 'donation-dashboard', name: 'Donation Dashboard', group: 'Dashboard & Users' },
@@ -49,17 +58,20 @@ const mainAdminSchoolPermissions = [
   ...schoolBasePermissions,
   ...userAttendanceOptions,
   ...studentAttendancePermissions,
+  ...payrollPermissions,
 ];
-const mainAdminDonationPermissions = [...donationPermissions, ...userAttendanceOptions];
+const mainAdminDonationPermissions = [...donationPermissions, ...userAttendanceOptions, ...payrollPermissions];
+const donationUserPermissions = [...donationPermissions, ...payrollPermissions];
+const campaignUserPermissions = [...campaignPermissions, ...payrollPermissions];
 
 export function userPermissionsForService(service: unknown, isMainAdmin = false) {
   switch (String(service ?? '').trim().toUpperCase()) {
     case 'SCHOOL':
       return isMainAdmin ? mainAdminSchoolPermissions : schoolPermissions;
     case 'DONATION':
-      return isMainAdmin ? mainAdminDonationPermissions : donationPermissions;
+      return isMainAdmin ? mainAdminDonationPermissions : donationUserPermissions;
     case 'CAMPAIGN':
-      return campaignPermissions;
+      return campaignUserPermissions;
     default:
       return [];
   }

@@ -78,6 +78,11 @@ const routes: Routes = [
       },
 
       {
+        path: 'payroll-management',
+        loadChildren: () =>
+          import('./payroll-management/payroll-management.module').then((m) => m.PayrollManagementModule),
+      },
+      {
         path: 'common-management',
         loadChildren: () =>
           import('./common-management/common-management.module').then((m) => m.CommonManagementModule),
