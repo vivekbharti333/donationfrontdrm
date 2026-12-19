@@ -4,50 +4,65 @@
   <p>Set working hours, breaks and grace periods for your organisation.</p>
 </header>
 <p *ngIf="success" class="success" role="status">{{ success }}</p>
-<div class="layout">
-  <section>
-    <h2><i class="fas fa-clock"></i> Add shift</h2>
-    <form [formGroup]="form" (ngSubmit)="addShiftDetails()">
-      <fieldset [disabled]="saving || loading || !!loadError">
-        <label>Shift name
-          <input type="text" formControlName="shiftName" placeholder="e.g. General Shift" maxlength="100" required>
-        </label>
-        <p role="alert" *ngIf="form.controls.shiftName.touched && form.controls.shiftName.invalid">Enter a shift name.</p>
-        <div class="fields">
-          <label>Start time<input type="time" formControlName="shiftStartTime" required></label>
-          <label>End time<input type="time" formControlName="shiftEndTime" required></label>
-          <label>Break (minutes)<input type="number" formControlName="breakMinutes" min="0" step="1" required></label>
-          <label>Grace period (minutes)<input type="number" formControlName="graceMinutes" min="0" step="1" required></label>
-        </div>
-        <div class="preview" aria-live="polite">
-          <span>Working time after break</span>
-          <strong>{{ timingError ? '—' : (workingMinutes / 60 | number:'1.0-2') + ' hours' }}</strong>
-          <span *ngIf="shiftMinutes && form.controls.shiftEndTime.value < form.controls.shiftStartTime.value">Ends next day</span>
-        </div>
-        <p role="alert" *ngIf="timingError || saveError">{{ timingError || saveError }}</p>
-        <footer>
-          <button type="button" (click)="resetDraft()">Reset</button>
-          <button type="submit" class="primary">{{ saving ? 'Saving…' : 'Save Shift' }}</button>
-        </footer>
-      </fieldset>
-    </form>
-  </section>
-  <section>
-    <h2><i class="fas fa-calendar-alt"></i> Active shifts <span *ngIf="!loading && !loadError">{{ shifts.length }}</span></h2>
-    <p *ngIf="loading" role="status">Loading shifts…</p>
-    <p *ngIf="loadError" role="alert">{{ loadError }} <button (click)="getShiftDetails()">Retry</button></p>
-    <p class="empty" *ngIf="!loading && !loadError && !shifts.length">No active shifts yet. Save a shift to see it here.</p>
-    <ng-container *ngIf="!loading && !loadError">
-      <article *ngFor="let shift of shifts">
-        <div class="row-title">
-          <strong>{{ shift.shiftName }}</strong>
-          <span>{{ shift.workingHours | number:'1.0-2' }} hours</span>
-        </div>
-        <div>{{ shift.shiftStartTime }} – {{ shift.shiftEndTime }}
-          <small *ngIf="shift.shiftEndTime < shift.shiftStartTime">Next day</small>
-        </div>
-        <p>Break {{ shift.breakMinutes }} min · Grace {{ shift.graceMinutes }} min</p>
-      </article>
-    </ng-container>
-  </section>
+<div class="tools">
+  <input #query type="search" aria-label="Search shifts" placeholder="Search shifts by name"
+    [value]="search" (input)="search = query.value">
+  <button type="button" class="primary" (click)="openNew()" [disabled]="loading || saving || !!loadError">
+    <i class="fas fa-plus" aria-hidden="true"></i>Add New
+  </button>
 </div>
+<p *ngIf="loading" role="status">Loading shifts...</p>
+<p *ngIf="loadError" role="alert">{{ loadError }} <button (click)="getShiftDetails()">Retry</button></p>
+<div class="shift-list" *ngIf="!loading && !loadError">
+  <table aria-label="Active shifts">
+    <thead>
+      <tr>
+        <th>Shift Name</th><th>Start Time</th><th>End Time</th>
+        <th>Break</th><th>Grace Period</th><th>Working Hours</th>
+      </tr>
+    </thead>
+    <tbody *ngIf="filteredShifts as rows">
+      <tr *ngFor="let shift of rows">
+        <th scope="row">{{ shift.shiftName }}</th>
+        <td>{{ shift.shiftStartTime }}</td>
+        <td>{{ shift.shiftEndTime }} <small *ngIf="shift.shiftEndTime < shift.shiftStartTime">Next day</small></td>
+        <td>{{ shift.breakMinutes }} min</td>
+        <td>{{ shift.graceMinutes }} min</td>
+        <td><strong>{{ shift.workingHours | number:'1.0-2' }} hours</strong></td>
+      </tr>
+      <tr *ngIf="!rows.length">
+        <td colspan="6">{{ shifts.length ? 'No matching shifts.' : 'No active shifts yet. Click Add New to create one.' }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<p-dialog header="Add Shift" [(visible)]="visible" [modal]="true" [draggable]="false"
+  [resizable]="false" [closable]="!saving" [closeOnEscape]="!saving" appendTo="body"
+  [style]="{width:'580px', maxWidth:'95vw'}">
+  <form [formGroup]="form" (ngSubmit)="addShiftDetails()">
+    <fieldset [disabled]="saving || loading || !!loadError">
+      <label>Shift name
+        <input type="text" formControlName="shiftName" placeholder="e.g. General Shift" maxlength="100" required>
+      </label>
+      <p role="alert" *ngIf="form.controls.shiftName.touched && form.controls.shiftName.invalid">Enter a shift name.</p>
+      <div class="fields">
+        <label>Start time<input type="time" formControlName="shiftStartTime" required></label>
+        <label>End time<input type="time" formControlName="shiftEndTime" required></label>
+        <label>Break (minutes)<input type="number" formControlName="breakMinutes" min="0" step="1" required></label>
+        <label>Grace period (minutes)<input type="number" formControlName="graceMinutes" min="0" step="1" required></label>
+      </div>
+      <div class="preview" aria-live="polite">
+        <span>Working time after break</span>
+        <strong>{{ timingError ? '—' : (workingMinutes / 60 | number:'1.0-2') + ' hours' }}</strong>
+        <span *ngIf="shiftMinutes && form.controls.shiftEndTime.value < form.controls.shiftStartTime.value">Ends next day</span>
+      </div>
+      <p role="alert" *ngIf="timingError || saveError">{{ timingError || saveError }}</p>
+      <p *ngIf="loadError" role="alert">{{ loadError }}</p>
+      <footer>
+        <button type="button" (click)="visible=false">Cancel</button>
+        <button type="submit" class="primary">{{ saving ? 'Saving…' : 'Save Shift' }}</button>
+      </footer>
+    </fieldset>
+  </form>
+</p-dialog>

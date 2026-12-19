@@ -29,6 +29,20 @@ describe('UserSalaryDetailsComponent', () => {
     const fixture = TestBed.createComponent(UserSalaryDetailsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+    const requests = http.match(req => req.url.endsWith("getUserSalaryDetails"));
+    expect(requests.map(req => req.request.body.payload.userId)).toEqual([7, 8]);
+    requests[0].flush({ responseCode: 200, payload: salary });
+    requests[1].flush({ responseCode: 204 });
+    expect(component.rates[7]).toEqual(salary);
+    expect(component.rates[8]).toBeNull();
+    fixture.detectChanges();
+    expect(component.visible).toBeFalse();
+    const add = fixture.nativeElement.querySelector(".tools button");
+    expect(add.textContent.trim()).toBe("Add New");
+    add.click();
+    fixture.detectChanges();
+    expect(component.visible).toBeTrue();
+    expect(component.employee).toBeNull();
     component.selectEmployee(component.employees[0]);
   });
 
@@ -54,8 +68,10 @@ describe('UserSalaryDetailsComponent', () => {
     expect(save.request.method).toBe('POST');
     expect(save.request.body.payload).toEqual({ ...salary, userId: 7, superadminId: '42', salaryType: 'MONTHLY' });
     save.flush({ responseCode: 200 });
+    expect(component.visible).toBeFalse();
+    http.expectOne(req => req.body.payload.userId === 8).flush({ responseCode: 204 });
     lookup().flush({ responseCode: 200, payload: salary });
-    expect(component.current).toEqual(salary);
+    expect(component.rates[7]).toEqual(salary);
   });
 
   it('blocks an overlapping period or invalid amount', () => {
@@ -68,3 +84,5 @@ describe('UserSalaryDetailsComponent', () => {
     expect(component.form.invalid).toBeTrue();
   });
 });
+
+

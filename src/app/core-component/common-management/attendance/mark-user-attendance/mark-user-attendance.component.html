@@ -45,7 +45,7 @@
         </div>
       </div>
     } @else if (!cameraReady && !photo && !message && !error) {
-      <p>Follow one movement prompt, then look straight for your attendance photo.</p>
+      <p>Look straight and blink once. Your photo will be taken when your eyes reopen.</p>
     }
     <div class="preview" [hidden]="!cameraReady" [attr.data-state]="guideState"
          [style.--camera-ratio]="preview.videoWidth / preview.videoHeight || 1">
@@ -58,19 +58,17 @@
         <span class="state-label">
           @switch (guideState) {
             @case ('checking') { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Checking photo }
-            @case ('hold') { <i class="fas fa-camera" aria-hidden="true"></i> Hold still }
             @case ('movement') { <i class="fas fa-check-circle" aria-hidden="true"></i> Face detected }
             @default { <i class="fas fa-crosshairs" aria-hidden="true"></i> Adjust position }
           }
         </span>
-        <span>{{ guideState === 'hold' || guideState === 'checking' ? 'Attendance photo' : 'Movement check' }}</span>
+        <span>{{ guideState === 'checking' ? 'Attendance photo' : 'Blink check' }}</span>
       </div>
     </div>
 
     @if (cameraReady) {
       <div class="prompt">
         <p class="instruction" aria-live="polite" aria-atomic="true">{{ instruction || 'Center your face inside the oval.' }}</p>
-        <p class="feedback" role="status">{{ feedback }}</p>
       </div>
       <button type="button" class="btn btn-outline-secondary" (click)="stopCamera()">Stop camera</button>
     } @else if (photo) {

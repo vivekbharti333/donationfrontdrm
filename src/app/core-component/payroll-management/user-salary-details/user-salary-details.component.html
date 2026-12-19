@@ -1,77 +1,95 @@
-<header class="heading">
-  <span>Payroll</span>
-  <h1>Salary Details</h1>
-  <p>Select an employee to review their current salary or set a new rate.</p>
-</header>
-<div class="salary-layout">
-  <section class="panel">
-    <h2><i class="fas fa-user" aria-hidden="true"></i> Employee</h2>
-    <label for="employee">Select employee</label>
-    <p-dropdown inputId="employee" [options]="employees" optionLabel="label" [filter]="true"
+<h1>Salary Details</h1>
+<p>Manage employee salaries and overtime rates</p>
+<div class="tools">
+  <label class="search"><i class="fas fa-search"></i><input type="search" placeholder="Search by name or ID" aria-label="Search employees" [(ngModel)]="search" (ngModelChange)="showPage(0)"></label>
+  <button class="primary" (click)="open(null)" [disabled]="!employees.length"><i class="fas fa-plus"></i> Add New</button>
+</div>
+<p *ngIf="usersError" role="alert">{{ usersError }} <button (click)="loadEmployees()">Retry</button></p>
+<p *ngIf="success" role="status" class="saved">{{ success }}</p>
+<div class="list">
+  <table>
+    <thead><tr><th>User</th><th>User ID</th><th>Monthly Salary</th><th>Overtime / hr</th><th>Effective From</th><th>Effective To</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+      <tr *ngFor="let user of rows">
+        <td><div class="person"><span class="avatar">{{ user.name | slice:0:1 | uppercase }}</span>
+          <div><b>{{ user.name }}</b><small>{{ user.roleType.split('_').join(' ') | titlecase }}</small></div></div></td>
+        <td>{{ user.id }}</td>
+        <ng-container *ngIf="rates[user.id] as salary; else missing">
+          <ng-container *ngIf="salary !== 'error'; else missing">
+            <td>₹{{ salary.monthlySalary | number:'1.2-2' }}</td><td>₹{{ salary.overtimeRate | number:'1.2-2' }}</td>
+            <td>{{ salary.effectiveFrom | date:'dd MMM yyyy' }}</td><td>{{ (salary.effectiveTo | date:'dd MMM yyyy') || 'Ongoing' }}</td>
+            <td><span class="badge-active">Active</span></td>
+          </ng-container>
+        </ng-container>
+        <ng-template #missing><td colspan="5">{{ rates[user.id] === 'error' ? 'Unable to load salary' : rates[user.id] === null ? 'No active salary' : 'Loading…' }}</td></ng-template>
+        <td><button class="action" (click)="open(user)" [attr.aria-label]="'Manage salary for ' + user.name" [title]="rates[user.id] === 'error' ? 'Retry lookup' : rates[user.id] ? 'Edit salary' : 'Add salary'">
+          <i class="fas" [ngClass]="rates[user.id] === 'error' ? 'fa-redo' : rates[user.id] ? 'fa-pen' : 'fa-rupee-sign'"></i>
+        </button></td>
+      </tr>
+      <tr *ngIf="!rows.length"><td colspan="8">{{ loadingUsers ? 'Loading employees…' : usersError ? 'Employees unavailable' : 'No matching employees' }}</td></tr>
+    </tbody>
+  </table>
+</div>
+<footer *ngIf="filtered.length > size">
+  <span>Page {{ page + 1 }} · {{ filtered.length }} employees</span>
+  <button [disabled]="!page" (click)="showPage(page-1)">Previous</button>
+  <button [disabled]="(page+1)*size >= filtered.length" (click)="showPage(page+1)">Next</button>
+</footer>
+
+<p-dialog [(visible)]="visible" [modal]="true" [draggable]="false" [resizable]="false" [closable]="!saving"
+  [closeOnEscape]="!saving" [style]="{width:'680px', maxWidth:'95vw'}" appendTo="body" styleClass="salary-dialog">
+  <ng-template pTemplate="header">
+    <h2><i class="fas fa-wallet"></i>{{ current ? 'Edit' : 'Add' }} Salary Details</h2>
+  </ng-template>
+  <div class="editor">
+    <ng-container *ngIf="!employee; else profile"><label for="employee">Select Employee</label><p-dropdown inputId="employee" [options]="employees" optionLabel="label" [filter]="true"
       filterBy="label" filterPlaceholder="Search by name or ID" [showClear]="true" appendTo="body"
       [placeholder]="loadingUsers ? 'Loading employees…' : 'Search by name or ID'"
       [style]="{width:'100%'}" [disabled]="loadingUsers || saving || !!usersError"
-      [ngModel]="employee" (ngModelChange)="selectEmployee($event)"></p-dropdown>
-    <p *ngIf="usersError" role="alert">{{ usersError }} <button (click)="loadEmployees()">Retry</button></p>
-    <p *ngIf="!loadingUsers && !usersError && !employees.length">No active employees found.</p>
+      [ngModel]="employee" (ngModelChange)="selectEmployee($event)"></p-dropdown></ng-container>
+    <ng-template #profile>
+      <div class="person summary">
+        <span class="avatar">{{ employee?.name | slice:0:1 | uppercase }}</span>
+        <div><b>{{ employee?.name }}</b><small>{{ (employee?.roleType || '').split('_').join(' ') | titlecase }}</small></div>
+        <div class="id">User ID<b>{{ employee?.loginId || '—' }}</b></div>
+      </div>
+    </ng-template>
     <p *ngIf="loading" role="status">Checking current salary…</p>
-    <p *ngIf="success" class="saved" role="status">{{ success }}</p>
     <p *ngIf="lookupError" role="alert">{{ lookupError }} <button (click)="getUserSalaryDetails()">Retry</button></p>
     <form [formGroup]="form" (ngSubmit)="addUserSalaryDetails()">
-      <h2><i class="fas fa-wallet" aria-hidden="true"></i>{{ current ? 'New salary period' : 'Add salary details' }}</h2>
+      <h3>Salary Details</h3>
       <fieldset [disabled]="!employee || loading || saving || !!lookupError">
+        <label>Salary Type<span class="locked">Monthly<i class="fas fa-lock"></i></span></label>
         <div class="fields">
-          <label>Salary type<input value="Monthly" readonly></label>
-          <label>Monthly salary (₹)
-            <input type="number" min="0" step="0.01" placeholder="Enter amount" formControlName="monthlySalary">
-            <small *ngIf="form.controls.monthlySalary.touched && form.controls.monthlySalary.invalid">Enter 0–9,999,999,999,999.99 with up to two decimals.</small>
+          <label>Monthly Salary <em>*</em>
+            <span class="money">₹<input type="number" min="0" step="0.01" placeholder="0.00" formControlName="monthlySalary"></span>
+            <small role="alert" *ngIf="form.controls.monthlySalary.touched && form.controls.monthlySalary.invalid">Enter 0–9,999,999,999,999.99 with up to two decimals.</small>
           </label>
-          <label>Overtime rate (₹/hour)
-            <input type="number" min="0" step="0.01" formControlName="overtimeRate">
-            <small *ngIf="form.controls.overtimeRate.touched && form.controls.overtimeRate.invalid">Enter 0–99,999,999.99 with up to two decimals.</small>
+          <label>Overtime Rate per Hour <em>*</em>
+            <span class="money">₹<input type="number" min="0" step="0.01" formControlName="overtimeRate"></span>
+            <small role="alert" *ngIf="form.controls.overtimeRate.touched && form.controls.overtimeRate.invalid">Enter 0–99,999,999.99 with up to two decimals.</small>
           </label>
-          <label>Effective from
+          <label>Effective From <em>*</em>
             <input type="date" formControlName="effectiveFrom">
-            <small *ngIf="form.controls.effectiveFrom.touched && form.controls.effectiveFrom.invalid">Choose a start date.</small>
+            <small role="alert" *ngIf="form.controls.effectiveFrom.touched && form.controls.effectiveFrom.invalid">Choose a start date.</small>
           </label>
-          <label>Effective to <span>(optional)</span>
+          <label>Effective To
             <input type="date" formControlName="effectiveTo" [min]="form.controls.effectiveFrom.value">
+            <small>Leave blank for ongoing salary.</small>
           </label>
         </div>
         <p class="hint"><i class="fas fa-info-circle"></i>
-          {{ current && !current.effectiveTo ? 'Saving closes the current period one day before the new start date.' : 'Leave the end date blank for an ongoing salary.' }}
+          {{ current?.effectiveTo ? 'Choose a new start date after ' + current?.effectiveTo + '.' : 'A new salary will end the previous salary period one day before the start date.' }}
         </p>
         <p role="alert" *ngIf="periodError || saveError">{{ periodError || saveError }}</p>
-        <footer>
-          <button type="button" (click)="resetDraft()">Reset</button>
-          <button class="primary" type="submit" [disabled]="!!periodError">
-            <i class="fas fa-check"></i> {{ saving ? 'Saving…' : 'Save Salary' }}
-          </button>
-        </footer>
       </fieldset>
+      <footer>
+        <button type="button" [disabled]="saving" (click)="visible=false">Cancel</button>
+        <button class="primary" type="submit" [disabled]="!employee || loading || saving || !!lookupError || !!periodError">
+          <i class="fas fa-check"></i>{{ saving ? 'Saving…' : 'Save Salary' }}
+        </button>
+      </footer>
     </form>
-  </section>
-  <aside>
-    <section class="panel profile">
-      <div class="avatar">{{ employee ? (employee.name | slice:0:1 | uppercase) : '—' }}</div>
-      <h2>{{ employee?.name || 'No employee selected' }}</h2>
-      <p *ngIf="employee">{{ employee.roleType.split('_').join(' ') | titlecase }} · ID {{ employee.id }}</p>
-      <div class="current" *ngIf="employee && !loading && !lookupError">
-        <strong>Current salary</strong>
-        <ng-container *ngIf="current; else empty">
-          <h3>₹{{ current.monthlySalary | number:'1.0-2' }} / month</h3>
-          ₹{{ current.overtimeRate | number:'1.0-2' }} / hour overtime<br>
-          {{ current.effectiveFrom | date:'dd MMM yyyy' }} – {{ (current.effectiveTo | date:'dd MMM yyyy') || 'Ongoing' }}
-        </ng-container>
-        <ng-template #empty><p>No salary is active today.</p></ng-template>
-      </div>
-    </section>
-    <section class="preview" aria-live="polite">
-      <span>Monthly salary preview</span>
-      <h3>{{ form.value.monthlySalary == null ? '—' : '₹' + (form.value.monthlySalary | number:'1.0-2') }}</h3>
-      <div>Overtime <b>₹{{ form.value.overtimeRate | number:'1.0-2' }}/hr</b></div>
-      <div>Effective from <b>{{ (form.value.effectiveFrom | date:'dd MMM yyyy') || '—' }}</b></div>
-      <div *ngIf="form.value.effectiveTo">Effective to <b>{{ form.value.effectiveTo | date:'dd MMM yyyy' }}</b></div>
-    </section>
-  </aside>
-</div>
+  </div>
+</p-dialog>
+

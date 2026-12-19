@@ -4,7 +4,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CookieService } from 'ngx-cookie-service';
 import { DropdownModule } from 'primeng/dropdown';
-import { Subscription } from 'rxjs';
+import { DialogModule } from 'primeng/dialog';
+import { catchError, from, mergeMap, map, of, Subscription } from 'rxjs';
 import { Constant } from 'src/app/core/constant/constants';
 import { UserManagementService } from '../../user-management/user-management.service';
 import { SalaryDetails, UserSalaryDetailsService } from './user-salary-details.service';
@@ -19,12 +20,12 @@ interface Employee {
   status: string;
 }
 
-type EmployeeOption = Pick<Employee, 'id' | 'roleType'> & { name: string; label: string };
+type EmployeeOption = Pick<Employee, 'id' | 'roleType' | 'loginId'> & { name: string; label: string };
 
 @Component({
   selector: 'app-user-salary-details',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, DropdownModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, DropdownModule, DialogModule],
   templateUrl: './user-salary-details.component.html',
   styleUrl: './user-salary-details.component.scss'
 })
@@ -83,14 +84,46 @@ export class UserSalaryDetailsComponent implements OnInit {
           .filter((user: Employee) => user.status === 'ACTIVE' && String(user.superadminId) === owner && user.id > 0)
           .map((user: Employee) => {
             const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.loginId;
-            return { id: user.id, roleType: user.roleType, name, label: name + ' · #' + user.id };
+            return { id: user.id, loginId: user.loginId, roleType: user.roleType, name, label: name + ' #' + user.id };
           });
+        this.showPage(0);
       },
       error: () => {
         this.loadingUsers = false;
         this.usersError = 'Unable to load employees.';
       }
     });
+  }
+
+  visible = false;
+  search = '';
+  page = 0;
+  readonly size = 10;
+  filtered: EmployeeOption[] = [];
+  rows: EmployeeOption[] = [];
+  rates: Record<number, SalaryDetails | null | 'error' | undefined> = {};
+  private pageRequest?: Subscription;
+
+  showPage(page: number): void {
+    this.pageRequest?.unsubscribe();
+    this.page = page;
+    const query = this.search.trim().toLowerCase();
+    this.filtered = this.employees.filter(e => e.label.toLowerCase().includes(query));
+    this.rows = this.filtered.slice(page * this.size, (page + 1) * this.size);
+    this.rates = {};
+    this.pageRequest = from(this.rows).pipe(
+      mergeMap(e => this.salaries.getUserSalaryDetails(e.id).pipe(
+        map(r => ({ id: e.id, rate: +r.responseCode === 204 ? null :
+          +r.responseCode === 200 && r.payload ? r.payload : 'error' as const })),
+        catchError(() => of({ id: e.id, rate: 'error' as const }))
+      ), 3),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(({ id, rate }) => this.rates[id] = rate);
+  }
+
+  open(employee: EmployeeOption | null): void {
+    this.selectEmployee(employee);
+    this.visible = true;
   }
 
   selectEmployee(employee: EmployeeOption | null): void {
@@ -163,7 +196,8 @@ export class UserSalaryDetailsComponent implements OnInit {
           return;
         }
         this.success = 'Salary saved for the period starting ' + effectiveFrom + '.';
-        this.getUserSalaryDetails();
+        this.visible = false;
+        this.showPage(this.page);
       },
       error: () => {
         this.saving = false;
@@ -172,3 +206,4 @@ export class UserSalaryDetailsComponent implements OnInit {
     });
   }
 }
+

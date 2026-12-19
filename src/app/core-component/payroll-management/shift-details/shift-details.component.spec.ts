@@ -1,3 +1,4 @@
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { CookieService } from 'ngx-cookie-service';
@@ -11,7 +12,7 @@ describe('ShiftDetailsComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [ShiftDetailsComponent, HttpClientTestingModule],
+      imports: [NoopAnimationsModule, ShiftDetailsComponent, HttpClientTestingModule],
       providers: [{ provide: CookieService, useValue: {
         get: (key: string) => key === 'roleType' ? 'SUPERADMIN' : '42'
       } }]
@@ -28,6 +29,9 @@ describe('ShiftDetailsComponent', () => {
     const first = lookup();
     expect(first.request.body.payload.superadminId).toBe('42');
     first.flush({ responseCode: 204 });
+    expect(component.visible).toBeFalse();
+    component.openNew();
+    expect(component.visible).toBeTrue();
     const shift = { shiftName: 'Night', shiftStartTime: '22:00', shiftEndTime: '06:00',
       breakMinutes: 30, graceMinutes: 10 };
     component.form.patchValue(shift);
@@ -39,6 +43,7 @@ describe('ShiftDetailsComponent', () => {
     expect(save.request.body.payload).toEqual({ ...shift, superadminId: '42' });
     save.flush({ responseCode: 200 });
     lookup().flush({ responseCode: 200, listPayload: [{ ...shift, workingHours: 7.5 }] });
+    expect(component.visible).toBeFalse();
     expect(component.shifts[0].workingHours).toBe(7.5);
     expect(component.form.controls.shiftName.value).toBe('');
   });
@@ -58,9 +63,11 @@ describe('ShiftDetailsComponent', () => {
 
   it('preserves the draft when the backend rejects a save', () => {
     lookup().flush({ responseCode: 204 });
+    component.openNew();
     component.form.patchValue({ shiftName: 'Morning' });
     component.addShiftDetails();
     http.expectOne(Constant.Site_Url + 'addShiftDetails').flush({ responseCode: 400, responseMessage: 'Rejected' });
+    expect(component.visible).toBeTrue();
     expect(component.saveError).toBe('Rejected');
     expect(component.form.controls.shiftName.value).toBe('Morning');
     expect(component.saving).toBeFalse();

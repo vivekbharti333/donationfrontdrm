@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { DialogModule } from 'primeng/dialog';
 import { CookieService } from 'ngx-cookie-service';
 import { Constant } from 'src/app/core/constant/constants';
 import { ShiftDetailsService, ShiftRecord } from './shift-details.service';
@@ -9,7 +10,7 @@ import { ShiftDetailsService, ShiftRecord } from './shift-details.service';
 @Component({
   selector: 'app-shift-details',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, DialogModule],
   templateUrl: './shift-details.component.html',
   styleUrl: './shift-details.component.scss'
 })
@@ -26,6 +27,8 @@ export class ShiftDetailsComponent implements OnInit {
   });
 
   shifts: ShiftRecord[] = [];
+  visible = false;
+  search = '';
   loading = false;
   saving = false;
   loadError = '';
@@ -88,6 +91,16 @@ export class ShiftDetailsComponent implements OnInit {
     });
   }
 
+  get filteredShifts(): ShiftRecord[] {
+    const query = this.search.trim().toLowerCase();
+    return query ? this.shifts.filter(shift => shift.shiftName.toLowerCase().includes(query)) : this.shifts;
+  }
+
+  openNew(): void {
+    this.resetDraft();
+    this.visible = true;
+  }
+
   resetDraft(): void {
     this.form.reset();
     this.saveError = this.success = '';
@@ -114,6 +127,8 @@ export class ShiftDetailsComponent implements OnInit {
           this.saveError = response.responseMessage || 'Unable to save shift.';
           return;
         }
+        this.visible = false;
+        this.search = "";
         this.resetDraft();
         this.success = details.shiftName + ' saved successfully.';
         this.getShiftDetails();

@@ -145,7 +145,7 @@ export class SidebarService {
           ],
         },
          {
-          menuValue: 'Payroll',
+          menuValue: 'Payroll Management',
           hasSubRoute: true,
           showSubRoute: false,
           icon: 'briefcase',
