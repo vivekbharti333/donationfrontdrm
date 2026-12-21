@@ -957,6 +957,12 @@ export class routes {
   public static get usesLimit(): string {
     return this.commonManagement + '/uses-limit';
   }
+  public static get automatedReportSettings(): string {
+    return this.commonManagement + '/automated-report-settings';
+  }
+  public static get automatedReportHistory(): string {
+    return this.commonManagement + '/automated-report-history';
+  }
 
   //Payroll Management
   public static get payrollManagement(): string {

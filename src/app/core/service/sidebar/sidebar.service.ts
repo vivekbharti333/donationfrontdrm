@@ -248,6 +248,16 @@ export class SidebarService {
               menuValue: 'Fundrising Officer Report',
               route: routes.getFundrisingOfficerReport,
               permission: 'fundrising-officer-report',
+            },
+            {
+              menuValue: 'Automated Report Settings',
+              route: routes.automatedReportSettings,
+              permission: 'automated-report-settings',
+            },
+            {
+              menuValue: 'Automated Report History',
+              route: routes.automatedReportHistory,
+              permission: 'automated-report-history',
             }, 
             
           ],
@@ -970,6 +980,16 @@ export class SidebarService {
               menuValue: 'Fundrising Officer Report',
               route: routes.getFundrisingOfficerReport,
               permission: 'fundrising-officer-report',
+            },
+            {
+              menuValue: 'Automated Report Settings',
+              route: routes.automatedReportSettings,
+              permission: 'automated-report-settings',
+            },
+            {
+              menuValue: 'Automated Report History',
+              route: routes.automatedReportHistory,
+              permission: 'automated-report-history',
             }, 
             {
               menuValue: 'Payment Mode Report',

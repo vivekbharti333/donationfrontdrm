@@ -1,0 +1,27 @@
+diff --git a/src/main/java/com/common/controller/AutomatedReportController.java b/src/main/java/com/common/controller/AutomatedReportController.java
+index fedec69..a6b3fea 100644
+--- a/src/main/java/com/common/controller/AutomatedReportController.java
++++ b/src/main/java/com/common/controller/AutomatedReportController.java
+@@ -35,10 +35,21 @@ public class AutomatedReportController {
+ 	@RequestMapping(path = "monthlyDonationReportPdf", method = RequestMethod.POST)
+ 	public ResponseEntity<byte[]> monthlyDonationReportPdf(@RequestBody Request<DonationRequestObject> request,
+ 			Authentication authentication) {
++		return donationPdfResponse(request, authentication, "inline");
++	}
++
++	@RequestMapping(path = "downloadDonationReportPdf", method = RequestMethod.POST)
++	public ResponseEntity<byte[]> downloadDonationReportPdf(@RequestBody Request<DonationRequestObject> request,
++			Authentication authentication) {
++		return donationPdfResponse(request, authentication, "attachment");
++	}
++
++	private ResponseEntity<byte[]> donationPdfResponse(Request<DonationRequestObject> request,
++			Authentication authentication, String disposition) {
+ 		try {
+ 			byte[] pdf = automatedReportServices.monthlyDonationReport(request, authentication);
+ 			return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+-					.header("Content-Disposition", "inline; filename=monthly-donations.pdf")
++					.header("Content-Disposition", disposition + "; filename=monthly-donations.pdf")
+ 					.header("Cache-Control", "private, no-store").body(pdf);
+ 		} catch (BizException ex) {
+ 			return ResponseEntity.status(ex.getErrorCode()).build();

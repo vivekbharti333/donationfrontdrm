@@ -24,6 +24,7 @@ const defaultDashboardPermissions = new Map<string, string>([
 const mainAdminMenuPermissions = [
   'dashboard', 'call-dashboard', 'donation-dashboard', 'campaign-dashboard', 'school-dashboard',
   'create-user', 'user-list', 'roles-permission', 'add-donation', 'all-donation-list',
+  'automated-report-settings', 'automated-report-history',
   'pay-mode-report', 'fundrising-officer-report', 'payment-mode-master', 'payment-mode', 'program',
   'currency-master', 'currency', 'add-receipt-header', 'receipt-header-list',
   'whats-app-integration', 'whats-app-inbox', 'add-whats-app-templates', 'whats-app-templates',

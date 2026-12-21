@@ -1,0 +1,154 @@
+<section class="reports-page" aria-labelledby="reports-title">
+  <div class="intro">
+    <div>
+      <h1 id="reports-title">Automated Report Settings</h1>
+      <p>Choose which reports to email and how often to send them.</p>
+    </div>
+    <svg class="mail-art" viewBox="0 0 244 112" aria-hidden="true" fill="none">
+      <circle cx="130" cy="65" r="62" fill="#ffe2c3"/>
+      <path d="M5 73C50 98 60 36 31 45S68 96 102 47M159 72Q206 83 217 32" stroke="#ed924f" stroke-width="1.6" stroke-dasharray="4 5" stroke-linecap="round"/>
+      <g transform="rotate(-7 122 60)">
+        <path d="M73 48L119 14Q124 10 130 14L176 48V95H73Z" fill="#e76920"/>
+        <rect x="87" y="12" width="75" height="75" rx="7" fill="white" stroke="#ffc38d" stroke-width="1.5"/>
+        <path d="M99 25H128M99 32H117" stroke="#324563" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M102 58V50M113 58V43M124 58V47M135 58V36M146 58V28" stroke="#f68a37" stroke-width="6" stroke-linecap="round"/>
+        <path d="M73 48L125 79L176 48V91Q176 98 169 98H80Q73 98 73 91Z" fill="#ffad59"/>
+        <path d="M74 95L118 67Q125 63 132 67L175 95Q173 99 168 99H81Q76 99 74 95" fill="#fb8432"/>
+        <circle cx="170" cy="84" r="18" fill="#273e60" stroke="#fff7eb" stroke-width="3"/>
+        <path d="M170 74V84L177 88" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
+      </g>
+      <path d="M192 22L235 7L219 40L211 26Z" fill="#fb8531"/>
+      <path d="M211 26L235 7L214 30L207 35Z" fill="#bf4d09"/>
+      <path d="M58 15V27M52 21H64M196 89V99M191 94H201" stroke="#ed924f" stroke-linecap="round" stroke-width="2.5"/>
+    </svg>
+  </div>
+
+  <div class="panel account-picker" *ngIf="isMainAdmin">
+    <div class="section-copy">
+      <i class="feather icon-users" aria-hidden="true"></i>
+      <div>
+        <h2 id="accountLabel">Superadmin or NGO</h2>
+        <p>{{ selectedAccount ? 'Showing settings for this account.' : 'Select an account to load its schedules.' }}</p>
+      </div>
+    </div>
+    <div class="picker">
+      <p-dropdown [options]="accounts" optionLabel="label" [filter]="true" filterBy="label"
+        ariaLabel="Superadmin or NGO" filterPlaceholder="Search by name or login ID" [showClear]="true"
+        [placeholder]="loadingAccounts ? 'Loading accounts…' : 'Select a superadmin or NGO'"
+        [disabled]="loadingAccounts || saving || !accounts.length" [style]="{width: '100%'}"
+        [panelStyle]="{maxWidth: '92vw'}" appendTo="body"
+        [ngModel]="selectedAccount" (ngModelChange)="selectAccount($event)">
+      </p-dropdown>
+      <div *ngIf="accountsError" role="alert">
+        {{ accountsError }} <button type="button" (click)="loadAccounts()">Retry</button>
+      </div>
+      <p *ngIf="!loadingAccounts && !accountsError && !accounts.length">No donation accounts available.</p>
+    </div>
+  </div>
+
+  <form *ngIf="isMainAdmin || donationService" class="panel" (ngSubmit)="addAutomatedReportSettings()">
+    <p *ngIf="loading" class="notice" role="status">Loading saved schedules…</p>
+    <div *ngIf="loadError" role="alert">
+      {{ loadError }}
+      <button type="button" (click)="getAutomatedReportSettings()">Retry</button>
+    </div>
+    <fieldset [disabled]="!owner || loading || !!loadError || saving">
+      <legend>Report types</legend>
+      <p>Select one or more reports to set their delivery schedules.</p>
+      <div class="choices">
+        <label class="report-tile" *ngFor="let group of groups" [class.chosen]="group.checked">
+          <span class="option">
+            <i class="feather tile-icon" [ngClass]="'icon-' + group.icon" aria-hidden="true"></i>
+            <input type="checkbox" [name]="group.type" [ngModel]="group.checked"
+              (ngModelChange)="toggleReport(group, $event)"
+              [disabled]="!owner || loading || !!loadError || saving || (!isMainAdmin && hasActiveSchedule(group.schedules))">
+          </span>
+          <span class="tile-name">{{ group.label }}</span>
+          <span class="tile-detail">{{ group.description }}</span>
+          <small *ngIf="!group.checked && hasActiveSchedule(group.schedules)" class="pending">Pauses on save</small>
+        </label>
+      </div>
+      <p *ngIf="isMainAdmin && owner" class="hint"><i class="feather icon-info" aria-hidden="true"></i>Uncheck a report and save to pause all its deliveries.</p>
+    </fieldset>
+
+    <ng-container *ngFor="let group of groups">
+      <ng-container *ngIf="!group.checked">
+        <ng-container *ngFor="let item of group.schedules">
+          <p *ngIf="item.result === 'error'" role="alert">{{ group.label }} ({{ item.label }}) — {{ item.message }}</p>
+        </ng-container>
+      </ng-container>
+      <fieldset *ngIf="group.checked" class="delivery" [disabled]="loading || !!loadError || saving">
+        <legend><i class="feather" [ngClass]="'icon-' + group.icon" aria-hidden="true"></i>{{ group.label }}</legend>
+        <p [id]="group.type + '-help'">{{ isMainAdmin ? 'Choose one or more frequencies and a format for each.' : 'Choose additional frequencies. Existing schedules stay unchanged.' }}</p>
+        <div class="choices">
+          <div *ngFor="let item of group.schedules" class="schedule" [class.chosen]="item.selected"
+            [class.failed]="item.result === 'error'">
+            <label>
+              <span class="option">
+                <i class="feather icon-{{ item.icon }}" aria-hidden="true"></i>
+                {{ item.label }}
+                <input type="checkbox" [name]="group.type + item.frequency" [(ngModel)]="item.selected"
+                  [attr.aria-describedby]="group.type + '-help'" (change)="feedback = ''; item.result = undefined"
+                  [disabled]="loading || !!loadError || saving || (!isMainAdmin && !!item.saved)
+                    || (!item.saved && (item.result === 'saved' || item.result === 'exists'))">
+              </span>
+              <small *ngIf="item.result === 'error'" role="alert">{{ item.message }}</small>
+              <small *ngIf="item.result !== 'error' && isChanged(item)" class="pending">
+                {{ item.selected ? (item.saved ? 'Update on save' : 'New schedule') : 'Pauses on save' }}
+              </small>
+              <small *ngIf="item.result !== 'error' && !isChanged(item) && item.message" [class.active-status]="item.selected">{{ item.message }}</small>
+            </label>
+            <select *ngIf="isMainAdmin && item.selected" class="form-select" [name]="group.type + item.frequency + 'Format'"
+              [attr.aria-label]="group.label + ' ' + item.label + ' attachment format'" [(ngModel)]="item.format" (change)="feedback = ''">
+              <option *ngFor="let format of formats" [value]="format.value">{{ format.label }}</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+    </ng-container>
+
+    <p *ngIf="needsFrequency" class="notice">Choose at least one frequency for each checked report.</p>
+    <fieldset *ngIf="!isMainAdmin" class="delivery" [disabled]="loading || !!loadError || saving || !selectedCount">
+      <legend>Attachment format for new schedules</legend>
+      <div class="choices">
+        <label *ngFor="let format of formats" class="format" [class.chosen]="reportFormat === format.value">
+          <input type="radio" name="reportFormat" [value]="format.value" [(ngModel)]="reportFormat">
+          {{ format.label }}
+        </label>
+      </div>
+    </fieldset>
+
+    <div *ngIf="owner && !loading && !loadError" class="pdf-preview">
+      <div class="preview-bar">
+        <h2>Monthly donation report</h2>
+        <button *ngIf="!previewSource" type="button" [disabled]="previewLoading" (click)="previewMonthlyDonations()">
+          <i class="feather icon-file-text" aria-hidden="true"></i>{{ previewLoading ? 'Preparing PDF…' : 'Preview PDF' }}
+        </button>
+        <ng-container *ngIf="previewSource">
+          <a [href]="previewUrl" download="monthly-donations.pdf">Download PDF</a>
+          <button type="button" (click)="closePreview()">Close preview</button>
+        </ng-container>
+      </div>
+      <p *ngIf="previewError" role="alert">{{ previewError }}</p>
+      <iframe *ngIf="previewSource" [src]="previewSource" title="Monthly donation report"></iframe>
+    </div>
+
+    <div *ngIf="owner" class="recipient">
+      <i class="feather icon-mail" aria-hidden="true"></i>
+      <div>
+        <strong>Report recipient</strong>
+        <p>{{ recipientEmail || 'Reports go to the registered superadmin email address.' }}</p>
+      </div>
+      <i class="feather icon-lock" aria-hidden="true"></i>
+    </div>
+    <span class="visually-hidden" role="status">{{ feedback }}</span>
+    <div class="actions">
+      <span *ngIf="selectedCount; else unchanged" class="pending">{{ selectedCount }} unsaved {{ selectedCount === 1 ? 'change' : 'changes' }}</span>
+      <ng-template #unchanged><span>{{ !owner ? 'Select an account to get started.' : loading ? 'Loading…' : loadError ? 'Settings unavailable' : 'No unsaved changes' }}</span></ng-template>
+      <button type="submit" [disabled]="loading || !!loadError || saving || needsFrequency || !selectedCount">
+        <i class="feather" [ngClass]="saving ? 'icon-loader' : 'icon-check'" aria-hidden="true"></i>{{ saving ? 'Saving…' : 'Save settings' }}
+      </button>
+    </div>
+  </form>
+  <p class="panel" *ngIf="!isMainAdmin && !donationService">Automated reports are available for donation accounts only.</p>
+</section>

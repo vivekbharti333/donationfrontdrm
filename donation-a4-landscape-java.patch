@@ -1,0 +1,33 @@
+diff --git a/src/main/java/com/common/pdf/DonationReportsPdf.java b/src/main/java/com/common/pdf/DonationReportsPdf.java
+index 4890be0..156b120 100644
+--- a/src/main/java/com/common/pdf/DonationReportsPdf.java
++++ b/src/main/java/com/common/pdf/DonationReportsPdf.java
+@@ -39,7 +39,7 @@ public final class DonationReportsPdf {
+     private static byte[] render(List<DonationDetails> rows, String owner, String title, String period)
+             throws IOException, DocumentException {
+         ByteArrayOutputStream output = new ByteArrayOutputStream();
+-        Document doc = new Document(PageSize.A3.rotate(), 30, 30, 36, 40);
++        Document doc = new Document(PageSize.A4.rotate(), 22, 22, 22, 36);
+         PdfWriter writer = PdfWriter.getInstance(doc, output);
+         BaseFont regular = font("Regular");
+         BaseFont bold = font("Bold");
+@@ -69,8 +69,8 @@ public final class DonationReportsPdf {
+             table.setWidthPercentage(100);
+             table.setHeaderRows(1);
+             table.setSplitLate(false);
+-            Font header = new Font(bold, 10, Font.NORMAL, BaseColor.WHITE);
+-            Font body = new Font(regular, 10, Font.NORMAL, NAVY);
++            Font header = new Font(bold, 9, Font.NORMAL, BaseColor.WHITE);
++            Font body = new Font(regular, 9, Font.NORMAL, NAVY);
+             for (int i = 0; i < HEADERS.length; i++) {
+                 table.addCell(cell(HEADERS[i], header, NAVY, i == 5));
+             }
+@@ -123,7 +123,7 @@ public final class DonationReportsPdf {
+ 
+     private static PdfPCell cell(String value, Font font, BaseColor background, boolean numeric) {
+         PdfPCell cell = new PdfPCell(new Phrase(value == null || value.isBlank() ? "-" : value, font));
+-        cell.setPadding(6);
++        cell.setPadding(4);
+         cell.setLeading(0, 1.25f);
+         cell.setBorder(Rectangle.NO_BORDER);
+         cell.setBackgroundColor(background);

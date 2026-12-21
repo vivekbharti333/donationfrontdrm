@@ -54,13 +54,23 @@ const userAttendanceOptions = Object.values(userAttendance).map(option => ({
   ...option, group: 'User Attendance',
 }));
 
+const automatedReportPermissions = [
+  { value: 'automated-report-settings', name: 'Automated Report Settings', group: 'Donation Receipt & Reports' },
+  { value: 'automated-report-history', name: 'Automated Report History', group: 'Donation Receipt & Reports' },
+];
+
 const mainAdminSchoolPermissions = [
   ...schoolBasePermissions,
   ...userAttendanceOptions,
   ...studentAttendancePermissions,
   ...payrollPermissions,
 ];
-const mainAdminDonationPermissions = [...donationPermissions, ...userAttendanceOptions, ...payrollPermissions];
+const mainAdminDonationPermissions = [
+  ...donationPermissions,
+  ...automatedReportPermissions,
+  ...userAttendanceOptions,
+  ...payrollPermissions,
+];
 const donationUserPermissions = [...donationPermissions, ...payrollPermissions];
 const campaignUserPermissions = [...campaignPermissions, ...payrollPermissions];
 
@@ -74,5 +84,23 @@ export function userPermissionsForService(service: unknown, isMainAdmin = false)
       return campaignUserPermissions;
     default:
       return [];
+  }
+}
+
+const editSchoolPermissions = [...mainAdminSchoolPermissions, ...automatedReportPermissions];
+const editCampaignPermissions = [...campaignUserPermissions, ...automatedReportPermissions];
+
+export function editUserPermissionsForService(service: unknown, isMainAdmin = false) {
+  if (!isMainAdmin) return userPermissionsForService(service);
+
+  switch (String(service ?? '').trim().toUpperCase()) {
+    case 'SCHOOL':
+      return editSchoolPermissions;
+    case 'CAMPAIGN':
+      return editCampaignPermissions;
+    case 'DONATION':
+      return mainAdminDonationPermissions;
+    default:
+      return automatedReportPermissions;
   }
 }

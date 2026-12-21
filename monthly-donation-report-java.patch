@@ -1,0 +1,211 @@
+diff --git a/src/main/java/com/common/pdf/DonationReportsPdf.java b/src/main/java/com/common/pdf/DonationReportsPdf.java
+index 995500e..c859de2 100644
+--- a/src/main/java/com/common/pdf/DonationReportsPdf.java
++++ b/src/main/java/com/common/pdf/DonationReportsPdf.java
+@@ -1,5 +1,106 @@
+ package com.common.pdf;
+ 
+-public class DonationReportsPdf {
++import java.io.ByteArrayOutputStream;
++import java.io.IOException;
++import java.text.DecimalFormat;
++import java.text.DecimalFormatSymbols;
++import java.text.SimpleDateFormat;
++import java.util.Date;
++import java.util.List;
++import java.util.Locale;
+ 
++import com.itextpdf.text.*;
++import com.itextpdf.text.pdf.*;
++import com.ngo.entities.DonationDetails;
++
++public final class DonationReportsPdf {
++    private static final String[] HEADERS = {
++        "Receipt number", "Created at", "Donor name", "Mobile number", "PAN number",
++        "Program name", "Amount", "Currency", "Transaction ID", "Payment mode", "Status", "Created by"
++    };
++    private static final BaseColor NAVY = new BaseColor(27, 43, 67);
++    private static final BaseColor ORANGE = new BaseColor(196, 75, 13);
++    private static final BaseColor PALE = new BaseColor(242, 246, 250);
++
++    private DonationReportsPdf() {}
++
++    public static byte[] generate(List<DonationDetails> rows, Date month, String owner)
++            throws IOException, DocumentException {
++        ByteArrayOutputStream output = new ByteArrayOutputStream();
++        Document doc = new Document(PageSize.A3.rotate(), 30, 30, 36, 40);
++        PdfWriter writer = PdfWriter.getInstance(doc, output);
++        BaseFont regular = font("Regular");
++        BaseFont bold = font("Bold");
++        SimpleDateFormat date = new SimpleDateFormat("dd-MM-yyyy", Locale.ENGLISH);
++        String period = new SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(month);
++        DecimalFormat money = new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.ENGLISH));
++        writer.setPageEvent(new PdfPageEventHelper() {
++            @Override public void onEndPage(PdfWriter w, Document page) {
++                PdfContentByte canvas = w.getDirectContent();
++                canvas.beginText();
++                canvas.setFontAndSize(regular, 9);
++                canvas.setColorFill(NAVY);
++                canvas.showTextAligned(Element.ALIGN_LEFT, "Confidential   /   Donation report   /   " + period,
++                        page.left(), 19, 0);
++                canvas.showTextAligned(Element.ALIGN_RIGHT, "Page " + w.getPageNumber(), page.right(), 19, 0);
++                canvas.endText();
++            }
++        });
++        doc.addTitle("Donation report - " + period);
++        doc.open();
++        try {
++            doc.add(new Paragraph("Monthly donation report", new Font(bold, 22, Font.NORMAL, NAVY)));
++            Paragraph info = new Paragraph(period + "     /     Superadmin " + owner + "     /     "
++                    + rows.size() + (rows.size() == 1 ? " record" : " records"), new Font(bold, 11, Font.NORMAL, ORANGE));
++            info.setSpacingAfter(16);
++            doc.add(info);
++            PdfPTable table = new PdfPTable(new float[]{95, 76, 115, 93, 84, 112, 85, 64, 120, 90, 80, 105});
++            table.setWidthPercentage(100);
++            table.setHeaderRows(1);
++            table.setSplitLate(false);
++            Font header = new Font(bold, 10, Font.NORMAL, BaseColor.WHITE);
++            Font body = new Font(regular, 10, Font.NORMAL, NAVY);
++            for (int i = 0; i < HEADERS.length; i++) {
++                table.addCell(cell(HEADERS[i], header, NAVY, i == 6));
++            }
++            if (rows.isEmpty()) {
++                PdfPCell empty = cell("No donations recorded for " + period + ".", body, PALE, false);
++                empty.setColspan(HEADERS.length);
++                table.addCell(empty);
++            }
++            int row = 0;
++            for (DonationDetails d : rows) {
++                String[] values = {
++                    d.getReceiptNumber(), d.getCreatedAt() == null ? null : date.format(d.getCreatedAt()),
++                    d.getDonorName(), d.getMobileNumber(), d.getPanNumber(), d.getProgramName(),
++                    d.getAmount() == null ? null : money.format(d.getAmount()), d.getCurrency(),
++                    d.getTransactionId(), d.getPaymentMode(), d.getStatus(), d.getCreatedbyName()
++                };
++                BaseColor background = row++ % 2 == 0 ? BaseColor.WHITE : PALE;
++                for (int i = 0; i < values.length; i++) {
++                    table.addCell(cell(values[i], body, background, i == 6));
++                }
++            }
++            doc.add(table);
++        } finally {
++            doc.close();
++        }
++        return output.toByteArray();
++    }
++
++    private static BaseFont font(String weight) throws IOException, DocumentException {
++        return BaseFont.createFont("fonts/google/NotoSans_Condensed-" + weight + ".ttf",
++                BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
++    }
++
++    private static PdfPCell cell(String value, Font font, BaseColor background, boolean numeric) {
++        PdfPCell cell = new PdfPCell(new Phrase(value == null || value.isBlank() ? "-" : value, font));
++        cell.setPadding(6);
++        cell.setLeading(0, 1.25f);
++        cell.setBorder(Rectangle.NO_BORDER);
++        cell.setBackgroundColor(background);
++        cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
++        if (numeric) cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
++        return cell;
++    }
+ }
+diff --git a/src/main/java/com/ngo/services/DonationService.java b/src/main/java/com/ngo/services/DonationService.java
+index 03199f5..e5fea47 100644
+--- a/src/main/java/com/ngo/services/DonationService.java
++++ b/src/main/java/com/ngo/services/DonationService.java
+@@ -306,8 +306,10 @@ public class DonationService {
+ 				return donationList;
+ 
+ 			} else if (donationRequest.getRequestedFor().equalsIgnoreCase(RequestFor.MONTH.name())) {
+-				donationRequest.setFirstDate(firstDateMonth);
+-				donationRequest.setLastDate(lastDateMonth);
++				LocalDate start = LocalDate.now().withDayOfMonth(1);
++				ZoneId zone = ZoneId.systemDefault();
++				donationRequest.setFirstDate(Date.from(start.atStartOfDay(zone).toInstant()));
++				donationRequest.setLastDate(Date.from(start.with(TemporalAdjusters.lastDayOfMonth()).atStartOfDay(zone).toInstant()));
+ 				donationList = donationHelper.getDonationListBySuperadmin(donationRequest);
+ 				return donationList;
+ 
+diff --git a/src/main/java/com/common/services/AutomatedReportServices.java b/src/main/java/com/common/services/AutomatedReportServices.java
+index a9da816..b5339f7 100644
+--- a/src/main/java/com/common/services/AutomatedReportServices.java
++++ b/src/main/java/com/common/services/AutomatedReportServices.java
+@@ -1,5 +1,11 @@
+ package com.common.services;
+ 
++import java.io.IOException;
++import com.itextpdf.text.DocumentException;
++import com.common.pdf.DonationReportsPdf;
++import com.ngo.object.request.DonationRequestObject;
++import com.ngo.services.DonationService;
++import com.ngo.entities.DonationDetails;
+ import java.util.ArrayList;
+ import java.util.List;
+ import javax.transaction.Transactional;
+@@ -22,6 +28,28 @@ public class AutomatedReportServices {
+ 	@Autowired
+ 	private AutomatedReportHelper automatedReportHelper;
+ 
++	@Autowired
++	private DonationService donationService;
++
++	public byte[] monthlyDonationReport(Request<DonationRequestObject> request, Authentication authentication)
++			throws BizException, IOException, DocumentException {
++		DonationRequestObject input = request == null ? null : request.getPayload();
++		if (input == null || !"MONTH".equals(input.getRequestedFor()) || !"SUPERADMIN".equals(input.getRoleType())
++				|| input.getSuperadminId() == null || input.getSuperadminId().isBlank()) {
++			throw new BizException(Constant.BAD_REQUEST_CODE, "Monthly donation report parameters are required");
++		}
++		String owner = automatedReportHelper.getReportOwnerForView(authentication, input.getSuperadminId());
++		automatedReportHelper.requireDonation(owner);
++		DonationRequestObject filter = new DonationRequestObject();
++		filter.setSuperadminId(owner);
++		filter.setRequestedFor("MONTH");
++		filter.setRoleType("SUPERADMIN");
++		Request<DonationRequestObject> query = new Request<>();
++		query.setPayload(filter);
++		List<DonationDetails> donations = donationService.getDonationList(query);
++		return DonationReportsPdf.generate(donations, filter.getFirstDate(), owner);
++	}
++
+ 	@Transactional(rollbackOn = Exception.class)
+ 	public AutomatedReportSettingsRequestObject addAutomatedReportSettings(
+ 			Request<AutomatedReportSettingsRequestObject> reportRequest, Authentication authentication) throws BizException {
+diff --git a/src/main/java/com/common/controller/AutomatedReportController.java b/src/main/java/com/common/controller/AutomatedReportController.java
+index a15b307..fedec69 100644
+--- a/src/main/java/com/common/controller/AutomatedReportController.java
++++ b/src/main/java/com/common/controller/AutomatedReportController.java
+@@ -1,6 +1,9 @@
+ package com.common.controller;
+ 
+ import java.util.List;
++import org.springframework.http.ResponseEntity;
++import org.springframework.http.MediaType;
++import com.ngo.object.request.DonationRequestObject;
+ import java.util.logging.Level;
+ import java.util.logging.Logger;
+ 
+@@ -29,6 +32,22 @@ public class AutomatedReportController {
+ 	@Autowired
+ 	private AutomatedReportServices automatedReportServices;
+ 
++	@RequestMapping(path = "monthlyDonationReportPdf", method = RequestMethod.POST)
++	public ResponseEntity<byte[]> monthlyDonationReportPdf(@RequestBody Request<DonationRequestObject> request,
++			Authentication authentication) {
++		try {
++			byte[] pdf = automatedReportServices.monthlyDonationReport(request, authentication);
++			return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
++					.header("Content-Disposition", "inline; filename=monthly-donations.pdf")
++					.header("Cache-Control", "private, no-store").body(pdf);
++		} catch (BizException ex) {
++			return ResponseEntity.status(ex.getErrorCode()).build();
++		} catch (Exception ex) {
++			LOGGER.log(Level.SEVERE, "Could not generate monthly donation report", ex);
++			return ResponseEntity.status(500).build();
++		}
++	}
++
+ 	@RequestMapping(path = "addAutomatedReportSettings", method = RequestMethod.POST)
+ 	public Response<AutomatedReportSettingsRequestObject> addAutomatedReportSettings(
+ 			@RequestBody Request<AutomatedReportSettingsRequestObject> reportRequest, Authentication authentication) {

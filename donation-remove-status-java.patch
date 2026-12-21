@@ -1,0 +1,31 @@
+diff --git a/src/main/java/com/common/pdf/DonationReportsPdf.java b/src/main/java/com/common/pdf/DonationReportsPdf.java
+index be691b2..f829280 100644
+--- a/src/main/java/com/common/pdf/DonationReportsPdf.java
++++ b/src/main/java/com/common/pdf/DonationReportsPdf.java
+@@ -16,7 +16,7 @@ import com.ngo.entities.DonationDetails;
+ public final class DonationReportsPdf {
+     private static final String[] HEADERS = {
+         "Receipt number", "Date", "Donor name", "Mobile number", "PAN number",
+-        "Amount", "Transaction ID", "Payment mode", "Status", "Received By"
++        "Amount", "Transaction ID", "Payment mode", "Received By"
+     };
+     private static final BaseColor NAVY = new BaseColor(27, 43, 67);
+     private static final BaseColor ORANGE = new BaseColor(196, 75, 13);
+@@ -65,7 +65,7 @@ public final class DonationReportsPdf {
+                     + rows.size() + (rows.size() == 1 ? " record" : " records"), new Font(bold, 11, Font.NORMAL, ORANGE));
+             info.setSpacingAfter(16);
+             doc.add(info);
+-            PdfPTable table = new PdfPTable(new float[]{61, 47, 62, 60, 54, 52, 62, 59, 45, 57});
++            PdfPTable table = new PdfPTable(new float[]{61, 47, 62, 60, 54, 52, 62, 59, 57});
+             table.setWidthPercentage(100);
+             table.setHeaderRows(1);
+             table.setSplitLate(false);
+@@ -85,7 +85,7 @@ public final class DonationReportsPdf {
+                     d.getReceiptNumber(), d.getCreatedAt() == null ? null : date.format(d.getCreatedAt()),
+                     d.getDonorName(), d.getMobileNumber(), d.getPanNumber(),
+                     formatAmount(d, money),
+-                    d.getTransactionId(), d.getPaymentMode(), d.getStatus(), d.getCreatedbyName()
++                    d.getTransactionId(), d.getPaymentMode(), d.getCreatedbyName()
+                 };
+                 BaseColor background = row++ % 2 == 0 ? BaseColor.WHITE : PALE;
+                 for (int i = 0; i < values.length; i++) {

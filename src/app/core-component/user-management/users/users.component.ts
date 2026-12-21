@@ -1,6 +1,6 @@
 import { userRolesForService } from '../user-roles';
 import { addressFields, personalFields } from '../user-form-fields';
-import { userPermissionsForService } from '../user-service-permissions';
+import { editUserPermissionsForService } from '../user-service-permissions';
 import { Component, importProvidersFrom, TemplateRef } from '@angular/core';
 import { Sort } from '@angular/material/sort';
 import { MatTableDataSource } from '@angular/material/table';
@@ -150,7 +150,7 @@ export class UsersComponent {
   private retainedPermissions: string[] = [];
 
   get permissionsList() {
-    return userPermissionsForService(this.editUserForm?.get('service')?.value, this.isMainAdmin);
+    return editUserPermissionsForService(this.editUserForm?.get('service')?.value, this.isMainAdmin);
   }
 
 
@@ -300,7 +300,7 @@ export class UsersComponent {
       this.currentRoleOutsideList = this.userRoleList.some(role => role.value === user.roleType)
         ? '' : user.roleType || '';
       const savedPermissions = parsePermissions(user.permissions, service);
-      const availablePermissions = new Set(userPermissionsForService(service, this.isMainAdmin).map(option => option.value));
+      const availablePermissions = new Set(editUserPermissionsForService(service, this.isMainAdmin).map(option => option.value));
       this.retainedPermissions = savedPermissions.filter(permission => !availablePermissions.has(permission));
   
       this.editUserForm.patchValue({

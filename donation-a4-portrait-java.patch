@@ -1,0 +1,38 @@
+diff --git a/src/main/java/com/common/pdf/DonationReportsPdf.java b/src/main/java/com/common/pdf/DonationReportsPdf.java
+index 156b120..be691b2 100644
+--- a/src/main/java/com/common/pdf/DonationReportsPdf.java
++++ b/src/main/java/com/common/pdf/DonationReportsPdf.java
+@@ -39,7 +39,7 @@ public final class DonationReportsPdf {
+     private static byte[] render(List<DonationDetails> rows, String owner, String title, String period)
+             throws IOException, DocumentException {
+         ByteArrayOutputStream output = new ByteArrayOutputStream();
+-        Document doc = new Document(PageSize.A4.rotate(), 22, 22, 22, 36);
++        Document doc = new Document(PageSize.A4, 18, 18, 22, 36);
+         PdfWriter writer = PdfWriter.getInstance(doc, output);
+         BaseFont regular = font("Regular");
+         BaseFont bold = font("Bold");
+@@ -65,12 +65,12 @@ public final class DonationReportsPdf {
+                     + rows.size() + (rows.size() == 1 ? " record" : " records"), new Font(bold, 11, Font.NORMAL, ORANGE));
+             info.setSpacingAfter(16);
+             doc.add(info);
+-            PdfPTable table = new PdfPTable(new float[]{95, 76, 115, 93, 84, 110, 120, 90, 80, 105});
++            PdfPTable table = new PdfPTable(new float[]{61, 47, 62, 60, 54, 52, 62, 59, 45, 57});
+             table.setWidthPercentage(100);
+             table.setHeaderRows(1);
+             table.setSplitLate(false);
+-            Font header = new Font(bold, 9, Font.NORMAL, BaseColor.WHITE);
+-            Font body = new Font(regular, 9, Font.NORMAL, NAVY);
++            Font header = new Font(bold, 7.5f, Font.NORMAL, BaseColor.WHITE);
++            Font body = new Font(regular, 8, Font.NORMAL, NAVY);
+             for (int i = 0; i < HEADERS.length; i++) {
+                 table.addCell(cell(HEADERS[i], header, NAVY, i == 5));
+             }
+@@ -123,7 +123,7 @@ public final class DonationReportsPdf {
+ 
+     private static PdfPCell cell(String value, Font font, BaseColor background, boolean numeric) {
+         PdfPCell cell = new PdfPCell(new Phrase(value == null || value.isBlank() ? "-" : value, font));
+-        cell.setPadding(4);
++        cell.setPadding(3);
+         cell.setLeading(0, 1.25f);
+         cell.setBorder(Rectangle.NO_BORDER);
+         cell.setBackgroundColor(background);

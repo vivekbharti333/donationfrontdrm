@@ -1,0 +1,59 @@
+diff --git a/src/main/java/com/common/helper/AutomatedReportHelper.java b/src/main/java/com/common/helper/AutomatedReportHelper.java
+index 57bac8c..8564a20 100644
+--- a/src/main/java/com/common/helper/AutomatedReportHelper.java
++++ b/src/main/java/com/common/helper/AutomatedReportHelper.java
+@@ -24,6 +24,7 @@ import com.common.object.request.AutomatedReportSettingsRequestObject;
+ @Component
+ public class AutomatedReportHelper {
+ 
++	private static final Set<String> REPORT_TYPES = Set.of("DONATION", "SCHOOL");
+ 	private static final Set<String> FREQUENCIES = Set.of("DAILY", "WEEKLY", "MONTHLY");
+ 	private static final Set<String> FORMATS = Set.of("PDF", "EXCEL", "BOTH");
+ 
+@@ -78,8 +79,9 @@ public class AutomatedReportHelper {
+ 		if (payload.getId() != null) {
+ 			throw new BizException(Constant.BAD_REQUEST_CODE, "Do not provide an ID when adding report settings");
+ 		}
+-		if (!"DONATION".equals(normalize(payload.getReportType()))) {
+-			throw new BizException(Constant.BAD_REQUEST_CODE, "Only donation reports are supported");
++		String reportType = normalize(payload.getReportType());
++		if (!REPORT_TYPES.contains(reportType)) {
++			throw new BizException(Constant.BAD_REQUEST_CODE, "Report type must be DONATION or SCHOOL");
+ 		}
+ 
+ 		String frequency = normalize(payload.getFrequency());
+@@ -97,7 +99,7 @@ public class AutomatedReportHelper {
+ 
+ 		AutomatedReportSettings settings = new AutomatedReportSettings();
+ 		settings.setSuperadminId(owner);
+-		settings.setReportType("DONATION");
++		settings.setReportType(reportType);
+ 		settings.setFrequency(frequency);
+ 		settings.setReportFormat(format);
+ 		settings.setStatus(status);
+diff --git a/src/main/java/com/common/object/request/AutomatedReportSettingsRequestObject.java b/src/main/java/com/common/object/request/AutomatedReportSettingsRequestObject.java
+index a4d9ab3..efbd0d2 100644
+--- a/src/main/java/com/common/object/request/AutomatedReportSettingsRequestObject.java
++++ b/src/main/java/com/common/object/request/AutomatedReportSettingsRequestObject.java
+@@ -9,7 +9,7 @@ public class AutomatedReportSettingsRequestObject {
+ 
+ 	private Long id;
+ 	private String superadminId;
+-	private String reportType = "DONATION";
++	private String reportType;
+ 	private String frequency;
+ 	private String reportFormat = "BOTH";
+ 	private String recipientEmail;
+diff --git a/src/main/java/com/common/entities/AutomatedReportSettings.java b/src/main/java/com/common/entities/AutomatedReportSettings.java
+index cafa8cf..d355cff 100644
+--- a/src/main/java/com/common/entities/AutomatedReportSettings.java
++++ b/src/main/java/com/common/entities/AutomatedReportSettings.java
+@@ -35,7 +35,7 @@ public class AutomatedReportSettings {
+ 
+     @NotBlank
+     @Column(name = "report_type", length = 50, nullable = false)
+-    private String reportType = "DONATION";
++    private String reportType;
+ 
+     @NotBlank
+     @Column(name = "frequency", length = 10, nullable = false)

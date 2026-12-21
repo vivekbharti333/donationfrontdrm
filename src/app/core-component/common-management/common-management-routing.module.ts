@@ -7,6 +7,8 @@ import { UserAttendenceLogsComponent } from './attendance/user-attendence-logs/u
 import { AttendenceLocationComponent } from './attendance/attendence-location/attendence-location.component';
 import { UserAttendenceLocationComponent } from './attendance/user-attendence-location/user-attendence-location.component';
 import { UsesLimitComponent } from './uses-limit/uses-limit.component';
+import { AutomatedReportSettingsComponent } from './automated-report-settings/automated-report-settings.component';
+import { AutomatedReportHistoryComponent } from './automated-report-history/automated-report-history.component';
 
 const routes: Routes = [
   // { path: 'enroll-user-attendance', component: EnrollUserAttendanceComponent },
@@ -17,7 +19,9 @@ const routes: Routes = [
   { path: 'attendence-location', component: AttendenceLocationComponent },
   { path: 'attendance-location', component: AttendenceLocationComponent },
   { path: 'user-attendence-location', component: UserAttendenceLocationComponent },
-  { path: 'uses-limit', component: UsesLimitComponent }
+  { path: 'uses-limit', component: UsesLimitComponent },
+  { path: 'automated-report-settings', component: AutomatedReportSettingsComponent },
+  { path: 'automated-report-history', component: AutomatedReportHistoryComponent }
 ];
 
 @NgModule({ 

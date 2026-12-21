@@ -1,0 +1,147 @@
+diff --git a/src/main/java/com/common/controller/AutomatedReportController.java b/src/main/java/com/common/controller/AutomatedReportController.java
+index cda64da..a15b307 100644
+--- a/src/main/java/com/common/controller/AutomatedReportController.java
++++ b/src/main/java/com/common/controller/AutomatedReportController.java
+@@ -45,6 +45,22 @@ public class AutomatedReportController {
+ 		}
+ 	}
+ 
++	@RequestMapping(path = "updateAutomatedReportSettings", method = RequestMethod.POST)
++	public Response<AutomatedReportSettingsRequestObject> updateAutomatedReportSettings(
++			@RequestBody Request<AutomatedReportSettingsRequestObject> reportRequest, Authentication authentication) {
++		GenricResponse<AutomatedReportSettingsRequestObject> responseObj = new GenricResponse<>();
++		try {
++			AutomatedReportSettingsRequestObject response = automatedReportServices
++					.updateAutomatedReportSettings(reportRequest, authentication);
++			return responseObj.createSuccessResponse(response, Constant.SUCCESS_CODE);
++		} catch (BizException e) {
++			return responseObj.createErrorResponse(e.getErrorCode(), e.getMessage());
++		} catch (Exception e) {
++			LOGGER.log(Level.SEVERE, "Failed to update automated report settings", e);
++			return responseObj.createErrorResponse(Constant.INTERNAL_SERVER_ERR, "Unable to save automated report settings");
++		}
++	}
++
+ 	@RequestMapping(path = "getAutomatedReportSettings", method = RequestMethod.POST)
+ 	public Response<AutomatedReportSettingsRequestObject> getAutomatedReportSettings(
+ 			@RequestBody Request<AutomatedReportSettingsRequestObject> reportRequest, Authentication authentication) {
+diff --git a/src/main/java/com/common/services/AutomatedReportServices.java b/src/main/java/com/common/services/AutomatedReportServices.java
+index 5d4a301..a9da816 100644
+--- a/src/main/java/com/common/services/AutomatedReportServices.java
++++ b/src/main/java/com/common/services/AutomatedReportServices.java
+@@ -30,7 +30,7 @@ public class AutomatedReportServices {
+ 		}
+ 
+ 		AutomatedReportSettingsRequestObject payload = reportRequest.getPayload();
+-		String owner = automatedReportHelper.getReportOwner(authentication, payload.getSuperadminId());
++		String owner = automatedReportHelper.getReportOwnerForView(authentication, payload.getSuperadminId());
+ 		AutomatedReportSettings settings = automatedReportHelper.prepareSettings(payload, owner);
+ 		automatedReportHelper.saveSettings(settings);
+ 
+@@ -39,6 +39,23 @@ public class AutomatedReportServices {
+ 		return response;
+ 	}
+ 
++	@Transactional(rollbackOn = Exception.class)
++	public AutomatedReportSettingsRequestObject updateAutomatedReportSettings(
++			Request<AutomatedReportSettingsRequestObject> reportRequest, Authentication authentication) throws BizException {
++		if (reportRequest == null || reportRequest.getPayload() == null) {
++			throw new BizException(Constant.BAD_REQUEST_CODE, "Automated report settings are required");
++		}
++
++		AutomatedReportSettingsRequestObject payload = reportRequest.getPayload();
++		automatedReportHelper.requireMainAdmin(authentication);
++		String owner = automatedReportHelper.getReportOwnerForView(authentication, payload.getSuperadminId());
++		AutomatedReportSettings settings = automatedReportHelper.updateSettings(payload, owner);
++
++		AutomatedReportSettingsRequestObject response = new AutomatedReportSettingsRequestObject();
++		BeanUtils.copyProperties(settings, response);
++		return response;
++	}
++
+ 	@Transactional(rollbackOn = Exception.class)
+ 	public List<AutomatedReportSettingsRequestObject> getAutomatedReportSettings(
+ 			Request<AutomatedReportSettingsRequestObject> reportRequest, Authentication authentication) throws BizException {
+@@ -49,6 +66,7 @@ public class AutomatedReportServices {
+ 		}
+ 
+ 		String owner = automatedReportHelper.getReportOwnerForView(authentication, reportRequest.getPayload().getSuperadminId());
++		automatedReportHelper.requireDonation(owner);
+ 		List<AutomatedReportSettingsRequestObject> response = new ArrayList<>();
+ 		for (AutomatedReportSettings settings : automatedReportHelper.getAutomatedReportSettings(owner)) {
+ 			AutomatedReportSettingsRequestObject item = new AutomatedReportSettingsRequestObject();
+diff --git a/src/main/java/com/common/helper/AutomatedReportHelper.java b/src/main/java/com/common/helper/AutomatedReportHelper.java
+index 8564a20..c9bdac3 100644
+--- a/src/main/java/com/common/helper/AutomatedReportHelper.java
++++ b/src/main/java/com/common/helper/AutomatedReportHelper.java
+@@ -24,7 +24,7 @@ import com.common.object.request.AutomatedReportSettingsRequestObject;
+ @Component
+ public class AutomatedReportHelper {
+ 
+-	private static final Set<String> REPORT_TYPES = Set.of("DONATION", "SCHOOL");
++	private static final Set<String> REPORT_TYPES = Set.of("DONATION", "FUNDRAISING_OFFICER", "PAYMENT_MODE");
+ 	private static final Set<String> FREQUENCIES = Set.of("DAILY", "WEEKLY", "MONTHLY");
+ 	private static final Set<String> FORMATS = Set.of("PDF", "EXCEL", "BOTH");
+ 
+@@ -79,9 +79,52 @@ public class AutomatedReportHelper {
+ 		if (payload.getId() != null) {
+ 			throw new BizException(Constant.BAD_REQUEST_CODE, "Do not provide an ID when adding report settings");
+ 		}
++		return validatedSettings(payload, owner);
++	}
++
++	public void requireMainAdmin(Authentication authentication) throws BizException {
++		if (authentication == null || !authentication.isAuthenticated()
++				|| authentication.getAuthorities().stream().noneMatch(a -> "ROLE_MAINADMIN".equals(a.getAuthority()))) {
++			throw new BizException(HttpStatus.FORBIDDEN.value(), "Only MAINADMIN can edit existing schedules");
++		}
++	}
++
++	public void requireDonation(String owner) throws BizException {
++		checkDonationAccount(userHelper.getUserDetailsByLoginId(owner));
++	}
++
++	private void checkDonationAccount(UserDetails user) throws BizException {
++		if (user == null || !"DONATION".equals(normalize(user.getService()))) {
++			throw new BizException(HttpStatus.FORBIDDEN.value(), "Automated reports require the DONATION service");
++		}
++	}
++
++	public AutomatedReportSettings updateSettings(AutomatedReportSettingsRequestObject payload, String owner)
++			throws BizException {
++		if (payload.getId() == null) {
++			throw new BizException(Constant.BAD_REQUEST_CODE, "Schedule ID is required");
++		}
++		AutomatedReportSettings changes = validatedSettings(payload, owner);
++		AutomatedReportSettings existing = automatedReportSettingsDao.getAutomatedReportSettings(owner).stream()
++				.filter(row -> payload.getId().equals(row.getId())
++						&& changes.getReportType().equals(row.getReportType())
++						&& changes.getFrequency().equals(row.getFrequency()))
++				.findFirst().orElse(null);
++		if (existing == null) {
++			throw new BizException(HttpStatus.NOT_FOUND.value(), "Schedule not found for this organisation");
++		}
++		// The query returns a managed entity in the service transaction.
++		existing.setStatus(changes.getStatus());
++		existing.setReportFormat(changes.getReportFormat());
++		existing.setRecipientEmail(changes.getRecipientEmail());
++		return existing;
++	}
++
++	private AutomatedReportSettings validatedSettings(AutomatedReportSettingsRequestObject payload, String owner)
++			throws BizException {
+ 		String reportType = normalize(payload.getReportType());
+ 		if (!REPORT_TYPES.contains(reportType)) {
+-			throw new BizException(Constant.BAD_REQUEST_CODE, "Report type must be DONATION or SCHOOL");
++			throw new BizException(Constant.BAD_REQUEST_CODE, "Unsupported donation report type");
+ 		}
+ 
+ 		String frequency = normalize(payload.getFrequency());
+@@ -117,6 +160,7 @@ public class AutomatedReportHelper {
+ 			throw new BizException(Constant.BAD_REQUEST_CODE, "Active superadmin account not found");
+ 		}
+ 
++		checkDonationAccount(user);
+ 		String email = user.getEmailId() == null ? "" : user.getEmailId().trim();
+ 		try {
+ 			InternetAddress address = new InternetAddress(email, true);

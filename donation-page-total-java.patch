@@ -1,0 +1,38 @@
+diff --git a/src/main/java/com/common/pdf/DonationReportsPdf.java b/src/main/java/com/common/pdf/DonationReportsPdf.java
+index be691b2..d679228 100644
+--- a/src/main/java/com/common/pdf/DonationReportsPdf.java
++++ b/src/main/java/com/common/pdf/DonationReportsPdf.java
+@@ -46,6 +46,8 @@ public final class DonationReportsPdf {
+         SimpleDateFormat date = new SimpleDateFormat("dd-MM-yyyy", Locale.ENGLISH);
+         DecimalFormat money = new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.ENGLISH));
+         writer.setPageEvent(new PdfPageEventHelper() {
++            private final java.util.List<PdfTemplate> pageLabels = new java.util.ArrayList<>();
++
+             @Override public void onEndPage(PdfWriter w, Document page) {
+                 PdfContentByte canvas = w.getDirectContent();
+                 canvas.beginText();
+@@ -53,8 +55,23 @@ public final class DonationReportsPdf {
+                 canvas.setColorFill(NAVY);
+                 canvas.showTextAligned(Element.ALIGN_LEFT, "Confidential   /   Donation report   /   " + period,
+                         page.left(), 19, 0);
+-                canvas.showTextAligned(Element.ALIGN_RIGHT, "Page " + w.getPageNumber(), page.right(), 19, 0);
+                 canvas.endText();
++
++                PdfTemplate label = canvas.createTemplate(110, 16);
++                pageLabels.add(label);
++                canvas.addTemplate(label, page.right() - 110, 15);
++            }
++
++            @Override public void onCloseDocument(PdfWriter w, Document page) {
++                int total = pageLabels.size();
++                for (int i = 0; i < total; i++) {
++                    PdfTemplate label = pageLabels.get(i);
++                    label.beginText();
++                    label.setFontAndSize(regular, 9);
++                    label.setColorFill(NAVY);
++                    label.showTextAligned(Element.ALIGN_RIGHT, "Page " + (i + 1) + " / " + total, 110, 4, 0);
++                    label.endText();
++                }
+             }
+         });
+         doc.addTitle("Donation report - " + period);
