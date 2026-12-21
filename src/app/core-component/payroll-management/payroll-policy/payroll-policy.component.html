@@ -1,12 +1,63 @@
-<header>
-  <span>Payroll</span>
-  <h1>Payroll Policy</h1>
-  <p>Set the standard shift, attendance thresholds and leave rules for your organisation.</p>
-</header>
-<p *ngIf="success" class="success" role="status">{{ success }}</p>
-<p *ngIf="loading" role="status">Loading payroll policy…</p>
+<div class="page-header">
+  <div class="page-title">
+    <h4>Payroll Policy</h4>
+    <h6>Manage attendance thresholds and leave rules.</h6>
+  </div>
+  <div class="page-btn">
+    <button type="button" class="btn btn-added" (click)="openNew()"
+      [disabled]="loading || saving || !!loadError">
+      <i class="feather icon-plus-circle me-2"></i>Add New
+    </button>
+  </div>
+</div>
+<p class="saved" role="status" *ngIf="success">{{ success }}</p>
 <p *ngIf="loadError" role="alert">{{ loadError }} <button (click)="getPayrollPolicy()">Retry</button></p>
-<div class="layout" *ngIf="!loading && !loadError">
+<div class="card table-list-card payroll-card">
+  <div class="card-body payroll-body">
+    <div class="payroll-toolbar">
+      <div class="payroll-search">
+        <i class="feather icon-search" aria-hidden="true"></i>
+        <input #query type="search" class="form-control" aria-label="Search Payroll Policy" placeholder="Search by calculation method, shift or weekly off"
+          [value]="search" (input)="search = query.value">
+      </div>
+      <span class="payroll-count"><strong>{{ matchingPolicy ? 1 : 0 }}</strong> Policies</span>
+    </div>
+    <p class="px-4" *ngIf="loading" role="status">Loading...</p>
+    <div class="table-responsive payroll-table">
+      <table class="table datanew" aria-label="Payroll policies">
+        <thead>
+          <tr>
+            <th scope="col">Effective period</th><th scope="col">Calculation</th><th scope="col">Shift</th><th scope="col">Working hours</th>
+            <th scope="col">Full / half day</th><th scope="col">Grace</th><th scope="col">Weekly off</th><th scope="col">Paid leave</th><th scope="col">Overtime</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="matchingPolicy as policy; else empty">
+            <td data-label="Effective period">{{ policy.effectiveFrom | date:'dd MMM yyyy' }}<br>to {{ (policy.effectiveTo | date:'dd MMM yyyy') || 'Ongoing' }}</td>
+            <td data-label="Calculation">{{ policy.calculationType.replace('_', ' ') | titlecase }}</td>
+            <td data-label="Shift">{{ policy.shiftStartTime }} – {{ policy.shiftEndTime }}</td>
+            <td data-label="Working hours">{{ policy.workingHours }} h</td>
+            <td data-label="Full / half day">{{ policy.fullDayHours }} / {{ policy.halfDayHours }} h</td>
+            <td data-label="Grace">{{ policy.graceMinutes }} min</td>
+            <td data-label="Weekly off">{{ (policy.weeklyOff || 'None').split(',').join(', ') | titlecase }}</td>
+            <td data-label="Paid leave">{{ policy.paidLeavePerMonth }} days/month</td>
+            <td data-label="Overtime">{{ policy.overtimeAllowed ? 'Allowed' : 'Off' }}</td>
+          </tr>
+          <ng-template #empty>
+            <tr><td class="empty" colspan="9">{{ current ? 'No matching policy.' : 'No active policy. Select Add New to create a policy.' }}</td></tr>
+          </ng-template>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<dialog #policyDialog aria-labelledby="policyTitle" (cancel)="saving && $event.preventDefault()">
+  <div class="toolbar dialog-heading">
+    <h2 id="policyTitle">Add Payroll Policy</h2>
+    <button type="button" aria-label="Close" [disabled]="saving" (click)="policyDialog.close()">×</button>
+  </div>
   <form [formGroup]="form" (ngSubmit)="addPayrollPolicy()">
     <fieldset [disabled]="saving">
       <h2><i class="fas fa-calendar-alt"></i>{{ current ? 'New policy period' : 'Policy details' }}</h2>
@@ -48,26 +99,10 @@
       <p role="alert" *ngIf="validationError || saveError">{{ validationError || saveError }}</p>
       <p role="alert" *ngIf="form.touched && form.invalid">Complete the highlighted fields. Use whole minutes and up to two decimal places for hours and leave.</p>
       <footer>
+        <button type="button" (click)="policyDialog.close()">Cancel</button>
         <button type="button" (click)="resetDraft()">Reset</button>
         <button class="primary" type="submit">{{ saving ? 'Saving…' : 'Save Policy' }}</button>
       </footer>
     </fieldset>
   </form>
-  <aside>
-    <h2>Current policy</h2>
-    <ng-container *ngIf="current as policy; else empty">
-      <p>{{ policy.effectiveFrom | date:'dd MMM yyyy' }} – {{ (policy.effectiveTo | date:'dd MMM yyyy') || 'Ongoing' }}</p>
-      <h3>{{ policy.shiftStartTime }} – {{ policy.shiftEndTime }}</h3>
-      <dl>
-        <dt>Calculation</dt><dd>{{ policy.calculationType.replace('_', ' ') | titlecase }}</dd>
-        <dt>Working hours</dt><dd>{{ policy.workingHours }} h</dd>
-        <dt>Full / half day</dt><dd>{{ policy.fullDayHours }} / {{ policy.halfDayHours }} h</dd>
-        <dt>Grace period</dt><dd>{{ policy.graceMinutes }} min</dd>
-        <dt>Weekly off</dt><dd>{{ (policy.weeklyOff || 'None').split(',').join(', ') | titlecase }}</dd>
-        <dt>Paid leave</dt><dd>{{ policy.paidLeavePerMonth }} days/month</dd>
-        <dt>Overtime</dt><dd>{{ policy.overtimeAllowed ? 'Allowed' : 'Off' }}</dd>
-      </dl>
-    </ng-container>
-    <ng-template #empty><p>No policy is active today.</p></ng-template>
-  </aside>
-</div>
+</dialog>

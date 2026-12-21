@@ -1,35 +1,118 @@
-<header>
-  <span>Payroll</span>
-  <h1>Monthly Payroll</h1>
-  <p>Enter reviewed attendance totals or select a saved month to view its salary breakdown.</p>
-</header>
-<section class="selector">
-  <div>
-    <label for="employee">Employee</label>
-    <p-dropdown inputId="employee" [options]="employees" optionLabel="label" [filter]="true"
-      filterBy="label" filterPlaceholder="Search by name or ID" [showClear]="true" appendTo="body"
-      [placeholder]="loadingUsers ? 'Loading employees…' : 'Search by name or ID'"
-      [style]="{width:'100%'}" [disabled]="loadingUsers || saving || !!usersError"
-      [ngModel]="employee" (ngModelChange)="selectEmployee($event)"></p-dropdown>
+<div class="page-header">
+  <div class="page-title">
+    <h4>Monthly Payroll</h4>
+    <h6>Review monthly payroll and salary breakdowns.</h6>
   </div>
-  <label>Salary month
-    <select [disabled]="saving" [ngModel]="month" (ngModelChange)="selectPeriod(year, $event)">
-      <option *ngFor="let name of months; let i = index" [ngValue]="i + 1">{{ name }}</option>
-    </select>
-  </label>
-  <label>Year
-    <input type="number" min="1000" max="9999" [disabled]="saving" [ngModel]="year" (ngModelChange)="selectPeriod($event, month)">
-  </label>
-</section>
-<p role="alert" *ngIf="usersError">{{ usersError }} <button (click)="loadEmployees()">Retry</button></p>
-<p *ngIf="!usersError && !loadingUsers && !employees.length">No active employees found.</p>
+  <div class="page-btn">
+    <button type="button" class="btn btn-added" (click)="openNew()"
+      [disabled]="!employee || loading || saving || !!usersError">
+      <i class="feather icon-plus-circle me-2"></i>Add New
+    </button>
+  </div>
+</div>
 <p class="saved" role="status" *ngIf="success">{{ success }}</p>
-<p *ngIf="loading" role="status">Loading payroll history…</p>
-<p role="alert" *ngIf="lookupError">{{ lookupError }} <button (click)="getUserMonthlyPayroll()">Retry</button></p>
-<div class="layout" *ngIf="!loading && !lookupError">
-  <section *ngIf="selected as row; else draft">
+<p *ngIf="usersError" role="alert">{{ usersError }} <button (click)="loadEmployees()">Retry</button></p>
+<div class="card table-list-card payroll-card">
+  <div class="card-body payroll-body">
+    <div class="payroll-toolbar">
+      <p-dropdown [options]="employees" optionLabel="label" [filter]="true" filterBy="label"
+        ariaLabel="Employee" [panelStyle]="{maxWidth: '92vw'}" filterPlaceholder="Search by name or ID" appendTo="body"
+        [placeholder]="loadingUsers ? 'Loading employees...' : 'Select employee'"
+        [style]="{width:'100%'}" [disabled]="loadingUsers || saving || !!usersError"
+        [ngModel]="employee" (ngModelChange)="selectEmployee($event)"></p-dropdown>
+      <span class="payroll-count"><strong>{{ history.length }}</strong> Payroll records</span>
+    </div>
+    <p *ngIf="loading" role="status">Loading payroll history…</p>
+    <p role="alert" *ngIf="lookupError">{{ lookupError }} <button (click)="getUserMonthlyPayroll()">Retry</button></p>
+
+    <div class="table-responsive payroll-table">
+      <table class="table datanew" aria-label="Monthly payroll">
+        <thead>
+          <tr><th scope="col">Salary Month</th><th scope="col">Working Days</th><th scope="col">Monthly Salary</th><th scope="col">Net Salary</th><th scope="col">Payroll Status</th><th scope="col">Payment</th><th scope="col">Actions</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of history">
+            <td data-label="Salary Month"><strong>{{ months[item.salaryMonth - 1] }} {{ item.salaryYear }}</strong></td>
+            <td data-label="Working Days">{{ item.workingDays }}</td>
+            <td data-label="Monthly Salary">&#8377;{{ item.monthlySalary | number:'1.2-2' }}</td>
+            <td data-label="Net Salary"><strong>&#8377;{{ item.netSalary | number:'1.2-2' }}</strong></td>
+            <td data-label="Payroll Status"><span class="payroll-pill">{{ item.payrollStatus | titlecase }}</span></td>
+            <td data-label="Payment"><span class="payroll-pill" [class.paid]="item.paymentStatus === 'PAID'">{{ item.paymentStatus | titlecase }}</span></td>
+            <td data-label="Actions"><button class="payroll-action" title="View salary breakdown" aria-label="View salary breakdown"
+                (click)="breakdown = item; details.showModal()"><i class="feather icon-eye" aria-hidden="true"></i><span class="mobile-action">View details</span></button></td>
+          </tr>
+          <tr *ngIf="!loading && !loadingUsers && !lookupError && !usersError && !history.length">
+            <td colspan="7" class="text-center">{{ employee ? 'No payroll records found.' : 'No active employees found.' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<dialog #editor aria-labelledby="editorTitle" (cancel)="saving && $event.preventDefault()">
+  <section>
+    <div class="editor-heading">
+      <h2 id="editorTitle">Add Monthly Payroll</h2>
+      <button type="button" aria-label="Close" [disabled]="saving" (click)="editor.close()">&times;</button>
+    </div>
+    <p><strong>{{ employee?.label }}</strong></p>
+    <p role="alert" *ngIf="lookupError">{{ lookupError }}</p>
+
+    <div class="fields">
+      <label>Salary month
+        <select [disabled]="saving" [ngModel]="month" (ngModelChange)="selectPeriod(year, $event)">
+          <option *ngFor="let name of months; let i = index" [ngValue]="i + 1">{{ name }}</option>
+        </select>
+      </label>
+      <label>Year
+        <input type="number" min="1000" max="9999" [disabled]="saving" [ngModel]="year" (ngModelChange)="selectPeriod($event, month)">
+      </label>
+
+    </div>
+    <p *ngIf="selected" class="summary">Payroll already exists for this month. Choose another month or view history.</p>
+    <form *ngIf="employee && !selected && !loading && !lookupError" [formGroup]="form" (ngSubmit)="addUserMonthlyPayroll()">
+      <fieldset [disabled]="!employee || saving">
+        <h2><i class="fas fa-calendar-check"></i>Attendance</h2>
+        <div class="summary" *ngIf="calendarDays">{{ calendarDays }} calendar days · {{ workingDays }} working days</div>
+        <div class="fields">
+          <label>Weekly days off<input type="number" min="0" formControlName="weeklyOffDays"></label>
+          <label>Holidays excluding days off<input type="number" min="0" formControlName="holidayDays"></label>
+          <label>Full days present<input type="number" min="0" formControlName="presentDays"></label>
+          <label>Half days worked<input type="number" min="0" formControlName="halfDays"></label>
+          <label>Unpaid full days absent<input type="number" min="0" formControlName="absentDays"></label>
+          <label>Paid leave days<input type="number" min="0" step="0.01" formControlName="paidLeaveDays"></label>
+          <label>Total hours including overtime<input type="number" min="0" step="0.01" formControlName="totalWorkingHours"></label>
+          <label>Overtime hours<input type="number" min="0" step="0.01" formControlName="overtimeHours"></label>
+        </div>
+        <h2><i class="fas fa-wallet"></i>Salary adjustments</h2>
+        <div class="fields">
+          <label>Bonus (₹)<input type="number" min="0" step="0.01" formControlName="bonus"></label>
+          <label>Incentive (₹)<input type="number" min="0" step="0.01" formControlName="incentive"></label>
+          <label>Other deductions (₹)<input type="number" min="0" step="0.01" formControlName="otherDeduction"></label>
+        </div>
+        <p>Check the totals before generating payroll. Each employee can have only one record per month.</p>
+        <p role="alert" *ngIf="form.touched && validationError">{{ validationError }}</p>
+        <p role="alert" *ngIf="saveError">{{ saveError }}</p>
+        <footer>
+          <button type="button" (click)="editor.close()">Cancel</button>
+          <button type="button" (click)="resetDraft()">Reset</button>
+          <button type="submit" class="primary">{{ saving ? 'Generating…' : 'Generate Payroll' }}</button>
+        </footer>
+      </fieldset>
+    </form>
+  </section>
+</dialog>
+
+<dialog #details aria-labelledby="breakdownTitle">
+  <section *ngIf="breakdown as row">
+    <div class="editor-heading">
+      <h2 id="breakdownTitle">{{ employee?.name }}</h2>
+      <button type="button" aria-label="Close" (click)="details.close()">&times;</button>
+    </div>
     <div class="net">
-      <span>Net salary · {{ months[month - 1] }} {{ year }}</span>
+      <span>Net salary · {{ months[row.salaryMonth - 1] }} {{ row.salaryYear }}</span>
       <h2>₹{{ row.netSalary | number:'1.2-2' }}</h2>
       {{ row.payrollStatus | titlecase }} · {{ row.paymentStatus | titlecase }}
       <div *ngIf="row.paymentDate">{{ row.paymentDate | date:'dd MMM yyyy' }} {{ row.paymentReference }}</div>
@@ -49,47 +132,4 @@
     <p>{{ row.presentDays }} present · {{ row.halfDays }} half days · {{ row.absentDays }} absent · {{ row.paidLeaveDays }} paid leave</p>
     <p>{{ row.weeklyOffDays }} weekly days off · {{ row.holidayDays }} holidays</p>
   </section>
-  <ng-template #draft>
-    <section>
-      <form [formGroup]="form" (ngSubmit)="addUserMonthlyPayroll()">
-        <fieldset [disabled]="!employee || saving">
-          <h2><i class="fas fa-calendar-check"></i>Attendance</h2>
-          <div class="summary" *ngIf="calendarDays">{{ calendarDays }} calendar days · {{ workingDays }} working days</div>
-          <div class="fields">
-            <label>Weekly days off<input type="number" min="0" formControlName="weeklyOffDays"></label>
-            <label>Holidays excluding days off<input type="number" min="0" formControlName="holidayDays"></label>
-            <label>Full days present<input type="number" min="0" formControlName="presentDays"></label>
-            <label>Half days worked<input type="number" min="0" formControlName="halfDays"></label>
-            <label>Unpaid full days absent<input type="number" min="0" formControlName="absentDays"></label>
-            <label>Paid leave days<input type="number" min="0" step="0.01" formControlName="paidLeaveDays"></label>
-            <label>Total hours including overtime<input type="number" min="0" step="0.01" formControlName="totalWorkingHours"></label>
-            <label>Overtime hours<input type="number" min="0" step="0.01" formControlName="overtimeHours"></label>
-          </div>
-          <h2><i class="fas fa-wallet"></i>Salary adjustments</h2>
-          <div class="fields">
-            <label>Bonus (₹)<input type="number" min="0" step="0.01" formControlName="bonus"></label>
-            <label>Incentive (₹)<input type="number" min="0" step="0.01" formControlName="incentive"></label>
-            <label>Other deductions (₹)<input type="number" min="0" step="0.01" formControlName="otherDeduction"></label>
-          </div>
-          <p>Check the totals before generating payroll. Each employee can have only one record per month.</p>
-          <p role="alert" *ngIf="form.touched && validationError">{{ validationError }}</p>
-          <p role="alert" *ngIf="saveError">{{ saveError }}</p>
-          <footer>
-            <button type="button" (click)="resetDraft()">Reset</button>
-            <button type="submit" class="primary">{{ saving ? 'Generating…' : 'Generate Payroll' }}</button>
-          </footer>
-        </fieldset>
-      </form>
-    </section>
-  </ng-template>
-  <section>
-    <h2><i class="fas fa-history"></i>Payroll history</h2>
-    <p *ngIf="!employee">Select an employee to begin.</p>
-    <p *ngIf="employee && !history.length">No payroll records found.</p>
-    <button class="record" *ngFor="let item of history" [class.active]="selected === item"
-      [disabled]="saving" (click)="selectPeriod(item.salaryYear, item.salaryMonth)">
-      <span>{{ months[item.salaryMonth - 1] }} {{ item.salaryYear }}<small>{{ item.paymentStatus | titlecase }}</small></span>
-      <strong>₹{{ item.netSalary | number:'1.2-2' }}</strong>
-    </button>
-  </section>
-</div>
+</dialog>

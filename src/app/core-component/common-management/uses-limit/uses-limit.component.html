@@ -20,7 +20,9 @@
       <p *ngIf="!loadingNgos && !ngoError && !superadminList.length" role="status">No NGOs available.</p>
     </div>
     <div class="ngo-summary">
-      <div class="ngo-emblem" aria-hidden="true"><svg viewBox="0 0 72 72" fill="none" stroke="currentColor"
+      <div class="ngo-emblem" aria-hidden="true">
+        <img *ngIf="userImageUrl" [src]="userImageUrl" alt="" (error)="userImageUrl = ''">
+        <svg *ngIf="!userImageUrl" viewBox="0 0 72 72" fill="none" stroke="currentColor"
           stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
           <path d="M36 61V23M36 46L23 34M36 39l12-12M36 54l15-10M36 51L21 44" />
           <path

@@ -1,27 +1,62 @@
-<header>
-  <span>Payroll</span>
-  <h1>Shift Assignments</h1>
-  <p>Assign a shift to an employee and review their schedule.</p>
-</header>
-<section class="employee">
-  <div>
-    <label for="employee">Employee</label>
-    <p-dropdown inputId="employee" [options]="employees" optionLabel="label" [filter]="true"
-      filterBy="label" filterPlaceholder="Search by name or ID" [showClear]="true" appendTo="body"
-      [placeholder]="loadingUsers ? 'Loading employees…' : 'Search by name or ID'"
-      [style]="{width:'100%'}" [disabled]="loadingUsers || saving || !!usersError"
-      [ngModel]="employee" (ngModelChange)="selectEmployee($event)"></p-dropdown>
+<div class="page-header">
+  <div class="page-title">
+    <h4>Shift Assignments</h4>
+    <h6>Assign shifts and review schedules.</h6>
   </div>
-  <p *ngIf="usersError" role="alert">{{ usersError }} <button (click)="loadEmployees()">Retry</button></p>
-  <p *ngIf="!loadingUsers && !usersError && !employees.length">No active employees found.</p>
-  <div class="summary" *ngIf="employee">
-    <strong>{{ employee.name }}</strong>
-    {{ employee.roleType.split('_').join(' ') | titlecase }} · ID {{ employee.id }}
+  <div class="page-btn">
+    <button type="button" class="btn btn-added" (click)="openNew()"
+      [disabled]="!employee || loading || saving || !!usersError">
+      <i class="feather icon-plus-circle me-2"></i>Add New
+    </button>
   </div>
-</section>
-<div class="layout">
+</div>
+<p class="saved" role="status" *ngIf="success">{{ success }}</p>
+<p *ngIf="usersError" role="alert">{{ usersError }} <button (click)="loadEmployees()">Retry</button></p>
+<div class="card table-list-card payroll-card">
+  <div class="card-body payroll-body">
+    <div class="payroll-toolbar">
+      <p-dropdown [options]="employees" optionLabel="label" [filter]="true" filterBy="label"
+        ariaLabel="Employee" [panelStyle]="{maxWidth: '92vw'}" filterPlaceholder="Search by name or ID" appendTo="body"
+        [placeholder]="loadingUsers ? 'Loading employees...' : 'Select employee'"
+        [style]="{width:'100%'}" [disabled]="loadingUsers || saving || !!usersError"
+        [ngModel]="employee" (ngModelChange)="selectEmployee($event)"></p-dropdown>
+      <span class="payroll-count"><strong>{{ history.length }}</strong> Assignments</span>
+    </div>
+    <p *ngIf="loading" role="status">Loading assignments…</p>
+    <p role="alert" *ngIf="lookupError">{{ lookupError }} <button (click)="getUserShiftMapping()">Retry</button></p>
+
+    <div class="table-responsive payroll-table">
+      <table class="table datanew" aria-label="Shift assignments">
+        <thead>
+          <tr><th scope="col">Shift Name</th><th scope="col">Start Time</th><th scope="col">End Time</th><th scope="col">Effective From</th><th scope="col">Effective To</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of history">
+            <td data-label="Shift Name"><strong>{{ item.shiftName }}</strong></td>
+            <td data-label="Start Time">{{ item.shiftStartTime }}</td>
+            <td data-label="End Time">{{ item.shiftEndTime }} <small *ngIf="item.shiftEndTime < item.shiftStartTime">Next day</small></td>
+            <td data-label="Effective From">{{ item.effectiveFrom | date:'dd MMM yyyy' }}</td>
+            <td data-label="Effective To">{{ (item.effectiveTo | date:'dd MMM yyyy') || 'Ongoing' }}</td>
+          </tr>
+          <tr *ngIf="!loading && !loadingUsers && !lookupError && !usersError && !history.length">
+            <td colspan="5" class="text-center">{{ employee ? 'No assignments found.' : 'No active employees found.' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<dialog #editor aria-labelledby="editorTitle" (cancel)="saving && $event.preventDefault()">
   <section>
-    <h2><i class="fas fa-calendar-plus"></i>Assign shift</h2>
+    <div class="editor-heading">
+      <h2 id="editorTitle">Add Shift Assignment</h2>
+      <button type="button" aria-label="Close" [disabled]="saving" (click)="editor.close()">&times;</button>
+    </div>
+    <p><strong>{{ employee?.label }}</strong></p>
+    <p role="alert" *ngIf="lookupError">{{ lookupError }}</p>
+
     <p role="alert" *ngIf="shiftError">{{ shiftError }} <button (click)="loadShifts()">Retry</button></p>
     <p *ngIf="!loadingShifts && !shiftError && !usersError && !shifts.length">Create an active shift in Shift Details first.</p>
     <form [formGroup]="form" (ngSubmit)="addUserShiftMapping()">
@@ -52,28 +87,12 @@
         </p>
         <p role="alert" *ngIf="form.touched && form.invalid">Select a shift and a start date.</p>
         <p role="alert" *ngIf="periodError || saveError">{{ periodError || saveError }}</p>
-        <p class="saved" role="status" *ngIf="success">{{ success }}</p>
         <footer>
+          <button type="button" (click)="editor.close()">Cancel</button>
           <button type="button" (click)="resetDraft()">Reset</button>
           <button class="primary" type="submit">{{ saving ? 'Saving…' : 'Assign Shift' }}</button>
         </footer>
       </fieldset>
     </form>
   </section>
-  <section>
-    <h2><i class="fas fa-history"></i>Assignment history</h2>
-    <p class="empty" *ngIf="!employee">Select an employee to view their shifts.</p>
-    <p *ngIf="loading" role="status">Loading assignments…</p>
-    <p role="alert" *ngIf="lookupError">{{ lookupError }} <button (click)="getUserShiftMapping()">Retry</button></p>
-    <p class="empty" *ngIf="employee && !loading && !lookupError && !history.length">No shifts assigned yet.</p>
-    <article *ngFor="let item of history">
-      <div class="row-title">
-        <strong>{{ item.shiftName }}</strong>
-        <span class="status">{{ item.shiftStartTime }} – {{ item.shiftEndTime }}
-          {{ item.shiftEndTime < item.shiftStartTime ? ' · Next day' : '' }}
-        </span>
-      </div>
-      <div>{{ item.effectiveFrom | date:'dd MMM yyyy' }} – {{ (item.effectiveTo | date:'dd MMM yyyy') || 'Open-ended' }}</div>
-    </article>
-  </section>
-</div>
+</dialog>

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CookieService } from 'ngx-cookie-service';
@@ -13,14 +13,24 @@ const decimal = [Validators.required, Validators.pattern(/^\d{1,3}(\.\d{1,2})?$/
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './payroll-policy.component.html',
-  styleUrl: './payroll-policy.component.scss'
+  styleUrls: ['./payroll-policy.component.scss', '../payroll-list.scss']
 })
 export class PayrollPolicyComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
   readonly days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
   readonly methods = ['WORKING_DAYS', 'CALENDAR_DAYS'];
+  @ViewChild('policyDialog') policyDialog!: ElementRef<HTMLDialogElement>;
   current?: PayrollPolicy;
+  search = '';
+
+  get matchingPolicy(): PayrollPolicy | undefined {
+    const policy = this.current;
+    if (!policy) return undefined;
+    const text = [policy.calculationType.replace('_', ' '), policy.weeklyOff, policy.effectiveFrom,
+      policy.effectiveTo || 'ongoing', policy.shiftStartTime, policy.shiftEndTime].join(' ');
+    return text.toLowerCase().includes(this.search.trim().toLowerCase()) ? policy : undefined;
+  }
   loading = false;
   saving = false;
   loadError = '';
@@ -68,13 +78,19 @@ export class PayrollPolicyComponent implements OnInit {
           this.loadError = response.responseMessage || 'Unable to load payroll policy.';
           return;
         }
-        this.resetDraft();
+
       },
       error: () => {
         this.loading = false;
         this.loadError = 'Unable to load payroll policy.';
       }
     });
+  }
+
+  openNew(): void {
+    this.success = '';
+    this.resetDraft();
+    this.policyDialog.nativeElement.showModal();
   }
 
   resetDraft(): void {
@@ -137,6 +153,8 @@ export class PayrollPolicyComponent implements OnInit {
           this.saveError = response.responseMessage || 'Unable to save policy.';
           return;
         }
+        this.search = '';
+        this.policyDialog.nativeElement.close();
         this.success = 'Policy saved with start date ' + draft.effectiveFrom + '.';
         this.getPayrollPolicy();
       },

@@ -1,9 +1,9 @@
+import { DropdownModule } from 'primeng/dropdown';
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CookieService } from 'ngx-cookie-service';
-import { DropdownModule } from 'primeng/dropdown';
 import { ShiftDetailsService, ShiftRecord } from '../shift-details/shift-details.service';
 import { Subscription } from 'rxjs';
 import { Constant } from 'src/app/core/constant/constants';
@@ -20,16 +20,23 @@ interface Employee {
   status: string;
 }
 
-type EmployeeOption = Pick<Employee, 'id' | 'roleType'> & { name: string; label: string };
+type EmployeeOption = Pick<Employee, 'id' | 'roleType' | 'loginId'> & { name: string; label: string };
 
 @Component({
   selector: 'app-user-shift-mapping',
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, DropdownModule],
   templateUrl: './user-shift-mapping.component.html',
-  styleUrl: './user-shift-mapping.component.scss'
+  styleUrls: ['./user-shift-mapping.component.scss', '../payroll-list.scss']
 })
 export class UserShiftMappingComponent implements OnInit {
+  @ViewChild('editor') editor!: ElementRef<HTMLDialogElement>;
+
+  openNew(): void {
+    this.resetDraft();
+    this.editor.nativeElement.showModal();
+  }
+
   private readonly destroyRef = inject(DestroyRef);
   private lookup?: Subscription;
   employees: EmployeeOption[] = [];
@@ -83,8 +90,9 @@ export class UserShiftMappingComponent implements OnInit {
           .filter((user: Employee) => user.status === 'ACTIVE' && String(user.superadminId) === owner && user.id > 0)
           .map((user: Employee) => {
             const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.loginId;
-            return { id: user.id, roleType: user.roleType, name, label: name + ' · #' + user.id };
+            return { id: user.id, loginId: user.loginId, roleType: user.roleType, name, label: name + ' - ' + user.loginId };
           });
+        this.selectEmployee(this.employees[0] || null);
       },
       error: () => {
         this.loadingUsers = false;
@@ -193,6 +201,7 @@ export class UserShiftMappingComponent implements OnInit {
             return;
           }
           this.resetDraft();
+          this.editor.nativeElement.close();
           this.success = 'Shift assigned from ' + effectiveFrom + '.';
           this.getUserShiftMapping();
         },

@@ -1,9 +1,9 @@
+import { DropdownModule } from 'primeng/dropdown';
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CookieService } from 'ngx-cookie-service';
-import { DropdownModule } from 'primeng/dropdown';
 import { Subscription } from 'rxjs';
 import { Constant } from 'src/app/core/constant/constants';
 import { UserManagementService } from '../../user-management/user-management.service';
@@ -19,18 +19,27 @@ interface Employee {
   status: string;
 }
 
-type EmployeeOption = Pick<Employee, 'id' | 'roleType'> & { name: string; label: string };
+type EmployeeOption = Pick<Employee, 'id' | 'roleType' | 'loginId'> & { name: string; label: string };
 
 @Component({
   selector: 'app-user-leave-details',
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, DropdownModule],
   templateUrl: './user-leave-details.component.html',
-  styleUrl: './user-leave-details.component.scss'
+  styleUrls: ['./user-leave-details.component.scss', '../payroll-list.scss']
 })
 export class UserLeaveDetailsComponent implements OnInit {
+  @ViewChild('editor') editor!: ElementRef<HTMLDialogElement>;
+
+  openNew(): void {
+    this.resetDraft();
+    this.draftEmployee = this.employee;
+    this.editor.nativeElement.showModal();
+  }
+
   private readonly destroyRef = inject(DestroyRef);
   private lookup?: Subscription;
+  draftEmployee: EmployeeOption | null = null;
   employees: EmployeeOption[] = [];
   employee: EmployeeOption | null = null;
   history: LeaveRecord[] = [];
@@ -83,8 +92,9 @@ export class UserLeaveDetailsComponent implements OnInit {
           .filter((user: Employee) => user.status === 'ACTIVE' && String(user.superadminId) === owner && user.id > 0)
           .map((user: Employee) => {
             const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.loginId;
-            return { id: user.id, roleType: user.roleType, name, label: name + ' · #' + user.id };
+            return { id: user.id, loginId: user.loginId, roleType: user.roleType, name, label: name + ' - ' + user.loginId };
           });
+        this.selectEmployee(this.employees[0] || null);
       },
       error: () => {
         this.loadingUsers = false;
@@ -100,6 +110,7 @@ export class UserLeaveDetailsComponent implements OnInit {
     this.filters.reset();
     this.getUserLeaveDetails();
   }
+
 
   resetDraft(): void {
     this.form.reset();
@@ -153,13 +164,14 @@ export class UserLeaveDetailsComponent implements OnInit {
   }
 
   addUserLeaveDetails(): void {
-    if (!this.employee || this.saving) return;
+    const employee = this.draftEmployee;
+    if (!employee || this.saving) return;
     this.success = this.saveError = '';
     this.form.markAllAsTouched();
     if (this.form.invalid || this.periodError || !this.totalDays) return;
     const { leaveType, fromDate, toDate, isPaid, reason } = this.form.getRawValue();
     this.saving = true;
-    this.leaves.addUserLeaveDetails(this.employee.id, {
+    this.leaves.addUserLeaveDetails(employee.id, {
       leaveType, fromDate, toDate, totalDays: this.totalDays, isPaid, reason: reason.trim()
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
@@ -168,10 +180,9 @@ export class UserLeaveDetailsComponent implements OnInit {
           this.saveError = response.responseMessage || 'Unable to save leave.';
           return;
         }
-        this.resetDraft();
+        this.editor.nativeElement.close();
+        this.selectEmployee(employee);
         this.success = 'Leave submitted for approval.';
-        this.filters.reset();
-        this.getUserLeaveDetails();
       },
       error: () => {
         this.saving = false;

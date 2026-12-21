@@ -27,7 +27,7 @@ type EmployeeOption = Pick<Employee, 'id' | 'roleType' | 'loginId'> & { name: st
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, DropdownModule, DialogModule],
   templateUrl: './user-salary-details.component.html',
-  styleUrl: './user-salary-details.component.scss'
+  styleUrls: ['./user-salary-details.component.scss', '../payroll-list.scss']
 })
 export class UserSalaryDetailsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -84,7 +84,7 @@ export class UserSalaryDetailsComponent implements OnInit {
           .filter((user: Employee) => user.status === 'ACTIVE' && String(user.superadminId) === owner && user.id > 0)
           .map((user: Employee) => {
             const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.loginId;
-            return { id: user.id, loginId: user.loginId, roleType: user.roleType, name, label: name + ' #' + user.id };
+            return { id: user.id, loginId: user.loginId, roleType: user.roleType, name, label: name + ' - ' + user.loginId };
           });
         this.showPage(0);
       },
@@ -206,4 +206,3 @@ export class UserSalaryDetailsComponent implements OnInit {
     });
   }
 }
-

@@ -1,15 +1,26 @@
-﻿import { Component, DestroyRef, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { UserManagementService } from '../../user-management/user-management.service';
 import { Subscription } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { UsageLimitConsumption, UsesLimitService } from './uses-limit.service';
-interface SuperadminOption { loginId: string; firstName?: string; lastName?: string; }
+import { AuthenticationService } from 'src/app/auth/authentication.service';
+import { Constant } from 'src/app/core/constant/constants';
+
+interface SuperadminOption {
+  loginId: string;
+  firstName?: string;
+  lastName?: string;
+  userPicture?: string;
+  superadminId?: string;
+  service?: string;
+}
 interface ServiceLimit { id?: number; resourceType?: string; service: string; unit: string; icon: string; color: string; limit: number | null; consumed: number | null; start: string; end: string; cycle: string; active: boolean | null; }
 @Component({ selector: 'app-uses-limit', templateUrl: './uses-limit.component.html', styleUrl: './uses-limit.component.scss', providers: [MessageService] })
 export class UsesLimitComponent implements OnInit {
   superadminList: SuperadminOption[] = [];
   superadminId = '';
+  userImageUrl = '';
   loadingNgos = false;
   ngoError = '';
   loadingLimits = false;
@@ -17,7 +28,7 @@ export class UsesLimitComponent implements OnInit {
   limitsError = '';
   private limitsSubscription?: Subscription;
 
-  constructor(private userManagementService: UserManagementService, private destroyRef: DestroyRef, private usesLimitService: UsesLimitService, private messageService: MessageService) {}
+  constructor(private authenticationService: AuthenticationService, private userManagementService: UserManagementService, private destroyRef: DestroyRef, private usesLimitService: UsesLimitService, private messageService: MessageService) {}
 
   ngOnInit(): void { this.getSuperadminList(); }
 
@@ -57,7 +68,27 @@ export class UsesLimitComponent implements OnInit {
         }
       });
   }
+
+  private getUserImageUrl(user?: SuperadminOption): string {
+    const picture = user?.userPicture?.trim();
+    if (!user || !picture) { return ''; }
+    if (/^(data:image\/|blob:|https?:)/i.test(picture)) { return picture; }
+    if (picture.length > 100 && /^[A-Za-z0-9+/=\r\n]+$/.test(picture)) {
+      return 'data:image/png;base64,' + picture;
+    }
+
+    const service = user.service || this.authenticationService.getLoginUser()?.service;
+    const tenantId = user.superadminId || user.loginId;
+    if (!service || !tenantId) { return ''; }
+    return Constant.Site_Url + 'userImage/'
+      + encodeURIComponent(service) + '/'
+      + encodeURIComponent(tenantId) + '/'
+      + encodeURIComponent(picture);
+  }
+
   loadUsageLimits(): void {
+    const selected = this.superadminList.find(user => user.loginId === this.superadminId);
+    this.userImageUrl = this.getUserImageUrl(selected);
     this.limitsSubscription?.unsubscribe();
     this.limits = this.createEmptyLimits();
     this.limitsError = '';

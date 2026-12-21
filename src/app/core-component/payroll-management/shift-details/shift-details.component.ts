@@ -12,7 +12,7 @@ import { ShiftDetailsService, ShiftRecord } from './shift-details.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, DialogModule],
   templateUrl: './shift-details.component.html',
-  styleUrl: './shift-details.component.scss'
+  styleUrls: ['./shift-details.component.scss', '../payroll-list.scss']
 })
 export class ShiftDetailsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);

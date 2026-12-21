@@ -1,40 +1,59 @@
-<h1>Salary Details</h1>
-<p>Manage employee salaries and overtime rates</p>
-<div class="tools">
-  <label class="search"><i class="fas fa-search"></i><input type="search" placeholder="Search by name or ID" aria-label="Search employees" [(ngModel)]="search" (ngModelChange)="showPage(0)"></label>
-  <button class="primary" (click)="open(null)" [disabled]="!employees.length"><i class="fas fa-plus"></i> Add New</button>
+<div class="page-header">
+  <div class="page-title">
+    <h4>Salary Details</h4>
+    <h6>Manage salaries and overtime rates.</h6>
+  </div>
+  <div class="page-btn">
+    <button type="button" class="btn btn-added" (click)="open(null)"
+      [disabled]="!employees.length">
+      <i class="feather icon-plus-circle me-2"></i>Add New
+    </button>
+  </div>
 </div>
+<p class="saved" role="status" *ngIf="success">{{ success }}</p>
 <p *ngIf="usersError" role="alert">{{ usersError }} <button (click)="loadEmployees()">Retry</button></p>
-<p *ngIf="success" role="status" class="saved">{{ success }}</p>
-<div class="list">
-  <table>
-    <thead><tr><th>User</th><th>User ID</th><th>Monthly Salary</th><th>Overtime / hr</th><th>Effective From</th><th>Effective To</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>
-      <tr *ngFor="let user of rows">
-        <td><div class="person"><span class="avatar">{{ user.name | slice:0:1 | uppercase }}</span>
-          <div><b>{{ user.name }}</b><small>{{ user.roleType.split('_').join(' ') | titlecase }}</small></div></div></td>
-        <td>{{ user.id }}</td>
-        <ng-container *ngIf="rates[user.id] as salary; else missing">
-          <ng-container *ngIf="salary !== 'error'; else missing">
-            <td>₹{{ salary.monthlySalary | number:'1.2-2' }}</td><td>₹{{ salary.overtimeRate | number:'1.2-2' }}</td>
-            <td>{{ salary.effectiveFrom | date:'dd MMM yyyy' }}</td><td>{{ (salary.effectiveTo | date:'dd MMM yyyy') || 'Ongoing' }}</td>
-            <td><span class="badge-active">Active</span></td>
-          </ng-container>
-        </ng-container>
-        <ng-template #missing><td colspan="5">{{ rates[user.id] === 'error' ? 'Unable to load salary' : rates[user.id] === null ? 'No active salary' : 'Loading…' }}</td></ng-template>
-        <td><button class="action" (click)="open(user)" [attr.aria-label]="'Manage salary for ' + user.name" [title]="rates[user.id] === 'error' ? 'Retry lookup' : rates[user.id] ? 'Edit salary' : 'Add salary'">
-          <i class="fas" [ngClass]="rates[user.id] === 'error' ? 'fa-redo' : rates[user.id] ? 'fa-pen' : 'fa-rupee-sign'"></i>
-        </button></td>
-      </tr>
-      <tr *ngIf="!rows.length"><td colspan="8">{{ loadingUsers ? 'Loading employees…' : usersError ? 'Employees unavailable' : 'No matching employees' }}</td></tr>
-    </tbody>
-  </table>
+<div class="card table-list-card payroll-card">
+  <div class="card-body payroll-body">
+    <div class="payroll-toolbar">
+      <div class="payroll-search">
+        <i class="feather icon-search" aria-hidden="true"></i>
+        <input #query type="search" class="form-control" aria-label="Search Salary Details" placeholder="Search by name or login ID"
+          [value]="search" (input)="search = query.value; showPage(0)">
+      </div>
+      <span class="payroll-count"><strong>{{ filtered.length }}</strong> Employees</span>
+    </div>
+
+    <div class="table-responsive payroll-table">
+      <table class="table datanew">
+        <thead><tr><th scope="col">Employee</th><th scope="col">Login ID</th><th scope="col">Monthly Salary</th><th scope="col">Overtime / hr</th><th scope="col">Effective From</th><th scope="col">Effective To</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let user of rows">
+            <td data-label="Employee"><strong>{{ user.name }}</strong></td>
+            <td data-label="Login ID">{{ user.loginId }}</td>
+            <ng-container *ngIf="rates[user.id] as salary; else missing">
+              <ng-container *ngIf="salary !== 'error'; else missing">
+                <td data-label="Monthly Salary">₹{{ salary.monthlySalary | number:'1.2-2' }}</td><td data-label="Overtime / hr">₹{{ salary.overtimeRate | number:'1.2-2' }}</td>
+                <td data-label="Effective From">{{ salary.effectiveFrom | date:'dd MMM yyyy' }}</td><td data-label="Effective To">{{ (salary.effectiveTo | date:'dd MMM yyyy') || 'Ongoing' }}</td>
+                <td data-label="Status"><span class="badge-active">Active</span></td>
+              </ng-container>
+            </ng-container>
+            <ng-template #missing><td colspan="5">{{ rates[user.id] === 'error' ? 'Unable to load salary' : rates[user.id] === null ? 'No active salary' : 'Loading…' }}</td></ng-template>
+            <td data-label="Actions"><button class="payroll-action" (click)="open(user)" [attr.aria-label]="'Manage salary for ' + user.name" [title]="rates[user.id] === 'error' ? 'Retry lookup' : rates[user.id] ? 'Edit salary' : 'Add salary'">
+                <i class="fas" [ngClass]="rates[user.id] === 'error' ? 'fa-redo' : rates[user.id] ? 'fa-pen' : 'fa-rupee-sign'"></i>
+                <span class="mobile-action">{{ rates[user.id] === 'error' ? 'Retry' : rates[user.id] ? 'Edit salary' : 'Add salary' }}</span>
+              </button></td>
+          </tr>
+          <tr *ngIf="!rows.length"><td colspan="8">{{ loadingUsers ? 'Loading employees…' : usersError ? 'Employees unavailable' : 'No matching employees' }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <footer *ngIf="filtered.length > size">
+      <span>Page {{ page + 1 }} · {{ filtered.length }} employees</span>
+      <button [disabled]="!page" (click)="showPage(page-1)">Previous</button>
+      <button [disabled]="(page+1)*size >= filtered.length" (click)="showPage(page+1)">Next</button>
+    </footer>
+  </div>
 </div>
-<footer *ngIf="filtered.length > size">
-  <span>Page {{ page + 1 }} · {{ filtered.length }} employees</span>
-  <button [disabled]="!page" (click)="showPage(page-1)">Previous</button>
-  <button [disabled]="(page+1)*size >= filtered.length" (click)="showPage(page+1)">Next</button>
-</footer>
 
 <p-dialog [(visible)]="visible" [modal]="true" [draggable]="false" [resizable]="false" [closable]="!saving"
   [closeOnEscape]="!saving" [style]="{width:'680px', maxWidth:'95vw'}" appendTo="body" styleClass="salary-dialog">
@@ -43,10 +62,10 @@
   </ng-template>
   <div class="editor">
     <ng-container *ngIf="!employee; else profile"><label for="employee">Select Employee</label><p-dropdown inputId="employee" [options]="employees" optionLabel="label" [filter]="true"
-      filterBy="label" filterPlaceholder="Search by name or ID" [showClear]="true" appendTo="body"
-      [placeholder]="loadingUsers ? 'Loading employees…' : 'Search by name or ID'"
-      [style]="{width:'100%'}" [disabled]="loadingUsers || saving || !!usersError"
-      [ngModel]="employee" (ngModelChange)="selectEmployee($event)"></p-dropdown></ng-container>
+        filterBy="label" filterPlaceholder="Search by name or ID" [showClear]="true" appendTo="body"
+        [placeholder]="loadingUsers ? 'Loading employees…' : 'Search by name or ID'"
+        [style]="{width:'100%'}" [disabled]="loadingUsers || saving || !!usersError"
+        [ngModel]="employee" (ngModelChange)="selectEmployee($event)"></p-dropdown></ng-container>
     <ng-template #profile>
       <div class="person summary">
         <span class="avatar">{{ employee?.name | slice:0:1 | uppercase }}</span>
@@ -92,4 +111,3 @@
     </form>
   </div>
 </p-dialog>
-
