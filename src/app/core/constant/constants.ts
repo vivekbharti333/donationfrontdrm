@@ -28,17 +28,17 @@ export class Constant {
     
     // USER ROLE
     public static mainAdmin = 'MAINADMIN'; 
-    public static superAdmin = 'SUPERADMIN';
+    public static superAdmin = 'SUPERADMIN'; 
     public static admin = 'ADMIN';
     public static teamLeader = 'TEAM_LEADER';
     public static fundraisingOfficer = 'FUNDRAISING_OFFICER';
     public static donorExecutive = 'DONOR_EXECUTIVE';
-
+   
     //Requested For
-    public static TODAY = 'TODAY';
+    public static TODAY = 'TODAY'; 
     public static YESTERDAY = 'YESTERDAY';
     public static MONTH = 'BYDATE';
-    public static CUSTOM = 'CUSTOM'
+    public static CUSTOM = 'CUSTOM' 
 
     //Service 
     public static donation = 'DONATION';

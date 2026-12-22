@@ -108,6 +108,25 @@ export class DonationManagementService {
     return this.http.post<DonationDetailsRequest>(Constant.Site_Url + "getDonationList", request);
   }
 
+  downloadDonationReportPdf(firstDate: string, lastDate: string): Observable<Blob> {
+    return this.downloadReport('downloadDonationReportPdf', firstDate, lastDate);
+  }
+
+  downloadDonationReportExcel(firstDate: string, lastDate: string): Observable<Blob> {
+    return this.downloadReport('downloadDonationReportExcel', firstDate, lastDate);
+  }
+
+  private downloadReport(endpoint: string, firstDate: string, lastDate: string): Observable<Blob> {
+    const payload = {
+      requestedFor: 'CUSTOM',
+      firstDate,
+      lastDate,
+      superadminId: this.loginUser['superadminId'],
+      roleType: this.loginUser['roleType']
+    };
+    return this.http.post(Constant.Site_Url + endpoint, { payload }, { responseType: 'blob' });
+  }
+
   getDonationListForLead(event:any){
     let request: DonationDetailsRequest = {
       payload: {

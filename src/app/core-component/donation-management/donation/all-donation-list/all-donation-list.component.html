@@ -104,31 +104,44 @@
     <!-- From Date -->
     <div class="col-6 col-md-2">
       <label class="filter-label" for="donationFromDate">From date</label>
-      <input id="donationFromDate" type="date" class="form-control filter-input" #firstDate>
+      <input id="donationFromDate" type="date" class="form-control filter-input" #fromInput>
     </div>
 
     <!-- To Date -->
     <div class="col-6 col-md-2">
       <label class="filter-label" for="donationToDate">To date</label>
-      <input id="donationToDate" type="date" class="form-control filter-input" #lastDate>
+      <input id="donationToDate" type="date" class="form-control filter-input" #toInput>
     </div>
 
     <!-- Search Button -->
     <div class="col-12 col-md-2">
       <button class="btn w-100 filter-btn"
-              (click)="getDonationListByDate(firstDate.value, lastDate.value)">
+              (click)="getDonationListByDate(fromInput.value, toInput.value)">
         <i class="feather icon-search feather-search"></i> Generate report
       </button>
     </div>
 
-    <!-- Excel Download -->
-    <div class="col-12 col-md-2" *ngIf="showExcelReport && totalData > 0 && !isLoading">
-      <label class="filter-label d-none d-md-block">Download</label>
-      <div>
-        <a class="excel-icon" (click)="exportAsExcelFile()">
-          <img src="assets/img/icons/xls.svg" width="35" alt="Export Excel">
-        </a>
+    <div class="col-12 col-md-auto" *ngIf="showExcelReport && totalData > 0 && !isLoading">
+      <span class="filter-label d-none d-md-block">Download</span>
+      <div class="report-downloads" role="group" aria-label="Download report"
+           *ngIf="fromInput.value === firstDate && toInput.value === lastDate; else datesChanged">
+        <button type="button" title="Download Excel" aria-label="Download Excel" (click)="exportAsExcelFile()">
+          <img src="assets/img/icons/xls.svg" width="26" height="26" alt=""> Excel
+        </button>
+        <button type="button" class="report-pdf" title="Download PDF" aria-label="Download PDF" (click)="downloadDonationReport('pdf')"
+                [disabled]="downloading.pdf" [attr.aria-busy]="downloading.pdf">
+          <img *ngIf="!downloading.pdf" src="assets/img/icons/pdf-02.svg" width="26" height="26" alt="">
+          <span *ngIf="downloading.pdf" class="spinner-border spinner-border-sm text-danger" aria-hidden="true"></span>
+          {{ downloading.pdf ? 'Saving…' : 'PDF' }}
+        </button>
+        <button type="button" title="Download Excel report with PDF layout" aria-label="Download formatted Excel report"
+                (click)="downloadDonationReport('xlsx')" [disabled]="downloading.xlsx" [attr.aria-busy]="downloading.xlsx">
+          <img *ngIf="!downloading.xlsx" src="assets/img/icons/xls.svg" width="26" height="26" alt="">
+          <span *ngIf="downloading.xlsx" class="spinner-border spinner-border-sm text-success" aria-hidden="true"></span>
+          {{ downloading.xlsx ? 'Saving&hellip;' : 'Excel report' }}
+        </button>
       </div>
+      <ng-template #datesChanged><small>Generate the report again to download the new dates.</small></ng-template>
     </div>
 
   </div>

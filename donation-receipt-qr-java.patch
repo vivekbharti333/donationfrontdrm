@@ -1,0 +1,87 @@
+diff --git a/src/main/java/com/ngo/pdf/DonationReceiptPdf.java b/src/main/java/com/ngo/pdf/DonationReceiptPdf.java
+index 838c5db..2a9bc31 100644
+--- a/src/main/java/com/ngo/pdf/DonationReceiptPdf.java
++++ b/src/main/java/com/ngo/pdf/DonationReceiptPdf.java
+@@ -3,6 +3,9 @@ package com.ngo.pdf;
+ import java.io.ByteArrayOutputStream;
+ import java.io.InputStream;
+ import java.text.SimpleDateFormat;
++import java.util.Map;
++import com.itextpdf.barcodes.qrcode.EncodeHintType;
++import com.itextpdf.barcodes.qrcode.ErrorCorrectionLevel;
+ 
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.stereotype.Component;
+@@ -307,12 +310,36 @@ public class DonationReceiptPdf {
+ 						+ "We truly appreciate your commitment to making a positive difference in the lives of those in need.")
+ 				.setFont(regular).setFontSize(9));
+ 
+-		bodyCell.add(new Paragraph("\n\n"));
+-
+-		BarcodeQRCode qr = new BarcodeQRCode("https://datfuslab.com/verify-receipt/coming-soon");
+-		Image qrImg = new Image(qr.createFormXObject(ColorConstants.BLACK, pdf)).setWidth(80).setHeight(80)
+-				.setHorizontalAlignment(HorizontalAlignment.RIGHT);
+-		bodyCell.add(qrImg);
++		String receiptNo = singleLine(donationDetails.getReceiptNumber());
++		if (receiptNo.isEmpty()) receiptNo = singleLine(donationDetails.getInvoiceNumber());
++		receiptNo = safeValue(receiptNo, "XXXXX");
++		String donor = safeValue(singleLine(donationDetails.getDonorName()), "XXXXX");
++		String receiver = safeValue((singleLine(invoiceHeader.getCompanyFirstName()) + " "
++				+ singleLine(invoiceHeader.getCompanyLastName())).trim(), "XXXXX");
++		String amount = receiptAmount(donationDetails);
++		String qrText = "DONATION RECEIPT\n\nReceipt No: " + receiptNo
++				+ "\nDonor: " + donor + "\nAmount: " + amount + "\nReceived by: " + receiver;
++		BarcodeQRCode qr = new BarcodeQRCode(qrText, Map.of(
++				EncodeHintType.CHARACTER_SET, "UTF-8", EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M));
++		Image qrImg = new Image(qr.createFormXObject(ColorConstants.BLACK, pdf)).setWidth(104).setHeight(104)
++				.setHorizontalAlignment(HorizontalAlignment.CENTER);
++
++		Table summary = new Table(UnitValue.createPercentArray(new float[]{75, 25})).useAllAvailableWidth();
++		summary.setKeepTogether(true).setMarginTop(12).setMarginBottom(6);
++		Cell info = new Cell().setBorder(Border.NO_BORDER).setBackgroundColor(WebColors.getRGBColor("#F5F8FC"))
++				.setBorderLeft(new SolidBorder(WebColors.getRGBColor("#E87924"), 3))
++				.setPadding(10).setPaddingLeft(15).setVerticalAlignment(VerticalAlignment.MIDDLE);
++		info.add(new Paragraph("DONATION RECEIPT").setFont(bold).setFontSize(8).setCharacterSpacing(1)
++				.setFontColor(WebColors.getRGBColor("#994305")).setMargin(0));
++		info.add(new Paragraph(amount).setFont(bold).setFontSize(16).setMargin(0).setMarginBottom(3)
++				.setFontColor(WebColors.getRGBColor("#12634C")));
++		info.add(detailLine("Receipt No", receiptNo, regular, bold));
++		info.add(detailLine("Donor", donor, regular, bold));
++		info.add(detailLine("Received by", receiver, regular, bold));
++		summary.addCell(info);
++		summary.addCell(new Cell().setBorder(Border.NO_BORDER).setBackgroundColor(ColorConstants.WHITE)
++				.setVerticalAlignment(VerticalAlignment.MIDDLE).setPadding(3).add(qrImg));
++		bodyCell.add(summary);
+ 
+ 		bodyCell.add(new Paragraph("This is a system-generated receipt and does not require a physical signature.")
+ 				.setFont(regular).setFontSize(7).setFontColor(ColorConstants.DARK_GRAY)
+@@ -424,6 +451,29 @@ public class DonationReceiptPdf {
+ 		return baos.toByteArray();
+ 	}
+ 
++	private String singleLine(String value) {
++		return safeValue(value, "").strip().replaceAll("[\\p{Cntrl}\\p{Zl}\\p{Zp}]+", " ");
++	}
++
++	private String receiptAmount(DonationDetails donation) {
++		String code = singleLine(donation.getCurrencyCode());
++		String symbol = singleLine(donation.getCurrency());
++		if (code.equalsIgnoreCase("INR") || symbol.equalsIgnoreCase("INR")
++				|| (code.isEmpty() && symbol.isEmpty())) {
++			symbol = "\u20B9";
++		} else if (symbol.isEmpty()) {
++			symbol = code;
++		}
++		String number = new java.text.DecimalFormat("#,##0.00",
++				java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ENGLISH)).format(donation.getAmount());
++		return symbol + (symbol.length() > 1 ? " " : "") + number;
++	}
++
++	private Paragraph detailLine(String label, String value, PdfFont regular, PdfFont bold) {
++		return new Paragraph().add(new Text(label + ":  ").setFont(bold)).add(new Text(value).setFont(regular))
++				.setFontSize(9).setFontColor(WebColors.getRGBColor("#203453")).setMargin(0).setMultipliedLeading(1.35f);
++	}
++
+ 	private String safeValue(String value) {
+ 		return safeValue(value, "XXXX");
+ 	}

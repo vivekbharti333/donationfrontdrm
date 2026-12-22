@@ -1,0 +1,30 @@
+diff --git a/src/main/java/com/ngo/services/DownloadDonationReceiptService.java b/src/main/java/com/ngo/services/DownloadDonationReceiptService.java
+index 8f1cfc5..9b3be38 100644
+--- a/src/main/java/com/ngo/services/DownloadDonationReceiptService.java
++++ b/src/main/java/com/ngo/services/DownloadDonationReceiptService.java
+@@ -71,10 +71,10 @@ public class DownloadDonationReceiptService {
+ 		html = replace(html, "{{NGO_REGISTRATION_NO}}", display(header.getGstNumber()));
+ 
+ 		html = replace(html, "{{DONOR_NAME}}", display(donation.getDonorName()));
+-		html = replace(html, "{{DONOR_PAN}}", display(donation.getPanNumber()));
++		html = replace(html, "{{DONOR_PAN}}", donorField(donation.getPanNumber()));
+ 		html = replace(html, "{{DONOR_MOBILE}}", display(buildMobileNumber(donation.getIsdCode(), donation.getMobileNumber())));
+-		html = replace(html, "{{DONOR_EMAIL}}", display(donation.getEmailId()));
+-		html = replace(html, "{{DONOR_ADDRESS}}", display(donation.getAddress()));
++		html = replace(html, "{{DONOR_EMAIL}}", donorField(donation.getEmailId()));
++		html = replace(html, "{{DONOR_ADDRESS}}", donorField(donation.getAddress()));
+ 		html = replace(html, "{{PROGRAM_NAME}}", firstValue(donation.getProgramName(), "General Donation"));
+ 		html = replace(html, "{{DONATION_AMOUNT}}", new DecimalFormat("#,##0.00").format(amount));
+ 		html = replace(html, "{{CURRENCY}}", currency);
+@@ -165,6 +165,11 @@ public class DownloadDonationReceiptService {
+ 		return value != null && value.trim().matches("(?i)^#[0-9a-f]{6}$") ? value.trim() : fallback;
+ 	}
+ 
++	private String donorField(String value) {
++		String text = display(value);
++		return "-".equals(text) || "null".equalsIgnoreCase(text) || text.isBlank() ? "XXXXX" : text;
++	}
++
+ 	private String display(String value) { return hasValue(value) && !"N/A".equalsIgnoreCase(value.trim()) ? value.trim() : "-"; }
+ 	private String displayOptional(String value) { return hasValue(value) && !"N/A".equalsIgnoreCase(value.trim()) ? plainText(value) : ""; }
+ 	private boolean hasValue(String value) { return value != null && !value.trim().isEmpty(); }

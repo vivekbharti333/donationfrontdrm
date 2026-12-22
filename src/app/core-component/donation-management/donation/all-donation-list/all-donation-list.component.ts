@@ -32,7 +32,7 @@ import * as XLSX from 'xlsx-js-style'
 // import * as XLSX from 'xlsx';
 declare var $: any;
 import { DatePipe } from '@angular/common';
-import { Subscription } from 'rxjs';
+import { defaultIfEmpty, finalize, Subscription } from 'rxjs';
 
 interface data {
   value: string;
@@ -54,6 +54,9 @@ export class AllDonationListComponent implements OnDestroy {
   public fullData: DonationDetails[] = [];
   private activeData: DonationDetails[] = [];
   private paginationSubscription?: Subscription;
+  private listRequest?: Subscription;
+  private readonly reportRequests = new Subscription();
+  readonly downloading = { pdf: false, xlsx: false };
   public showCustomFilter: boolean = false;
   public isLoading = false;
 
@@ -179,6 +182,8 @@ export class AllDonationListComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.paginationSubscription?.unsubscribe();
+    this.listRequest?.unsubscribe();
+    this.reportRequests.unsubscribe();
   }
 
 
@@ -255,6 +260,7 @@ export class AllDonationListComponent implements OnDestroy {
 
 
   public getDonationList(tabName: string): void {
+  this.listRequest?.unsubscribe();
   this.activeTab = tabName;
   this.showCustomFilter = false;
   this.tabName = tabName;
@@ -277,7 +283,7 @@ export class AllDonationListComponent implements OnDestroy {
 
   // 🔥 API CALL
   this.isLoading = true;
-  this.donationManagementService.getDonationList(tabName)
+  this.listRequest = this.donationManagementService.getDonationList(tabName)
     .subscribe((apiRes: any) => {
 
       // Assign new data
@@ -300,6 +306,8 @@ export class AllDonationListComponent implements OnDestroy {
 
 
   dataTableClear(){
+    this.listRequest?.unsubscribe();
+    this.isLoading = false;
     this.activeTab = 'CUSTOM';
     this.showCustomFilter = true;
     this.showExcelReport = false;
@@ -346,7 +354,8 @@ export class AllDonationListComponent implements OnDestroy {
 
   // 🔥 API CALL
   this.isLoading = true;
-  this.donationManagementService.getDonationListByDate(firstDate, lastDate)
+  this.listRequest?.unsubscribe();
+  this.listRequest = this.donationManagementService.getDonationListByDate(firstDate, lastDate)
     .subscribe((apiRes: any) => {
 
       this.isLoading = false;
@@ -367,6 +376,34 @@ export class AllDonationListComponent implements OnDestroy {
     });
 }
 
+
+  downloadDonationReport(format: 'pdf' | 'xlsx'): void {
+    if (this.downloading[format] || this.isLoading || !this.showCustomFilter || !this.showExcelReport || !this.totalData) return;
+    const { firstDate, lastDate } = this;
+    if (!firstDate || !lastDate || firstDate > lastDate) return;
+
+    const excel = format === 'xlsx';
+    const mime = excel ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf';
+    const failed = `Unable to download the ${excel ? 'Excel' : 'PDF'} report. Please try again.`;
+    const request = excel
+      ? this.donationManagementService.downloadDonationReportExcel(firstDate, lastDate)
+      : this.donationManagementService.downloadDonationReportPdf(firstDate, lastDate);
+    this.downloading[format] = true;
+    this.reportRequests.add(request.pipe(
+      defaultIfEmpty(null),
+      finalize(() => this.downloading[format] = false)
+    ).subscribe({
+      next: file => {
+        if (!file?.size || file.type.split(';')[0] !== mime) {
+          this.showError(failed);
+          return;
+        }
+        fileSaver.saveAs(file, `donations-${firstDate}-to-${lastDate}.${format}`);
+      },
+      error: error => this.showError(error.status === 403
+        ? 'You do not have permission to download this report.' : failed)
+    }));
+  }
 
   private prepareTableData(apiRes: DonationDetails[], pageOption: pageSelection): void {
   const start = pageOption.skip;
@@ -752,10 +789,11 @@ ${receiptUrl}`;
   exportAsExcelFile(): void {
   let filteredArrayList: any[] = [];
 
-  this.fullData.forEach((element: DonationDetails) => {
+  this.fullData.forEach((element: DonationDetails, index: number) => {
   let createdAt = this.datePipe.transform(element.createdAt, 'dd-MM-yyyy | HH:mm:ss');
 
     filteredArrayList.push({
+      'Serial No.': index + 1,
       'Donor Name': element.donorName,
       'Mobile Number': element.mobileNumber,
       'Email ID': element.emailId,
@@ -805,8 +843,8 @@ ${receiptUrl}`;
 
   // Merge heading rows
   worksheet["!merges"] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 16 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 16 } }
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 17 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 17 } }
   ];
 
   // Add data starting at row 5
