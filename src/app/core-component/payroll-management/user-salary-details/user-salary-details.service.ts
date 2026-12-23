@@ -4,15 +4,29 @@ import { CookieService } from 'ngx-cookie-service';
 import { Constant } from 'src/app/core/constant/constants';
 
 export interface SalaryDetails {
+  id?: number;
+  status?: string;
   monthlySalary: number;
   overtimeRate: number;
   effectiveFrom: string;
   effectiveTo: string | null;
 }
 
+export interface Adjustment {
+  id: number;
+  salaryYear: number;
+  salaryMonth: number;
+  adjustmentType: string;
+  amount: number;
+  reason?: string;
+  approvalStatus: string;
+  monthlyPayrollId?: number;
+}
+
 interface SalaryResponse {
   responseCode: number;
   responseMessage: string;
+  listPayload?: SalaryDetails[];
   payload?: SalaryDetails;
 }
 
@@ -25,13 +39,31 @@ export class UserSalaryDetailsService {
     return this.http.post<SalaryResponse>(Constant.Site_Url + 'getUserSalaryDetails', { payload });
   }
 
-  addUserSalaryDetails(userId: number, details: SalaryDetails) {
+  adjustments(userId: number, details: Partial<Adjustment> = {}) {
+    const endpoint = details.approvalStatus ? 'updateUserSalaryAdjustmentStatus'
+      : details.id ? 'updateUserSalaryAdjustment' : details.adjustmentType ? 'addUserSalaryAdjustment' : 'getUserSalaryAdjustment';
+    const payload = { ...details, userId, superadminId: this.cookies.get('superadminId') };
+    return this.http.post<{ responseCode: number; responseMessage: string; listPayload?: Adjustment[] }>(
+      Constant.Site_Url + endpoint, { payload });
+  }
+
+  getUserSalaryHistory(userId: number) {
+    const payload = { userId, superadminId: this.cookies.get('superadminId') };
+    return this.http.post<SalaryResponse>(Constant.Site_Url + 'getUserSalaryHistory', { payload });
+  }
+
+  updateUserSalaryStatus(userId: number, id: number, status: string) {
+    const payload = { userId, id, status, superadminId: this.cookies.get('superadminId') };
+    return this.http.post<SalaryResponse>(Constant.Site_Url + 'updateUserSalaryStatus', { payload });
+  }
+
+  saveSalary(userId: number, details: SalaryDetails) {
     const payload = {
       ...details,
       userId,
       superadminId: this.cookies.get('superadminId'),
       salaryType: 'MONTHLY'
     };
-    return this.http.post<SalaryResponse>(Constant.Site_Url + 'addUserSalaryDetails', { payload });
+    return this.http.post<SalaryResponse>(Constant.Site_Url + (details.id ? 'updateUserSalaryDetails' : 'addUserSalaryDetails'), { payload });
   }
 }

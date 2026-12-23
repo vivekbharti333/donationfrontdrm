@@ -14,6 +14,11 @@
 <p *ngIf="loadError" role="alert">{{ loadError }} <button (click)="getShiftDetails()">Retry</button></p>
 <div class="card table-list-card payroll-card">
   <div class="card-body payroll-body">
+    <p role="alert" *ngIf="!visible && saveError">{{ saveError }}</p>
+    <div class="payroll-actions">
+      <button *ngFor="let value of ['ACTIVE','INACTIVE']" [disabled]="loading || saving" [attr.aria-pressed]="status===value"
+        (click)="status=value; shifts=[]; search=''; saveError=''; getShiftDetails()">{{ value | titlecase }}</button>
+    </div>
     <div class="payroll-toolbar">
       <div class="payroll-search">
         <i class="feather icon-search" aria-hidden="true"></i>
@@ -28,7 +33,7 @@
         <thead>
           <tr>
             <th scope="col">Shift Name</th><th scope="col">Start Time</th><th scope="col">End Time</th>
-            <th scope="col">Break</th><th scope="col">Grace Period</th><th scope="col">Working Hours</th>
+            <th scope="col">Break</th><th scope="col">Grace Period</th><th scope="col">Working Hours</th><th>Actions</th>
           </tr>
         </thead>
         <tbody *ngIf="filteredShifts as rows">
@@ -39,9 +44,12 @@
             <td data-label="Break">{{ shift.breakMinutes }} min</td>
             <td data-label="Grace Period">{{ shift.graceMinutes }} min</td>
             <td data-label="Working Hours"><strong>{{ shift.workingHours | number:'1.0-2' }} hours</strong></td>
-          </tr>
+          <td data-label="Actions"><div class="payroll-actions">
+              <button [disabled]="saving" (click)="openNew(shift)">Edit</button>
+              <button [disabled]="saving" (click)="changeStatus(shift)">{{ status==='ACTIVE' ? 'Deactivate' : 'Activate' }}</button>
+            </div></td></tr>
           <tr *ngIf="!rows.length">
-            <td colspan="6">{{ shifts.length ? 'No matching shifts.' : 'No active shifts yet. Click Add New to create one.' }}</td>
+            <td colspan="7">{{ shifts.length ? 'No matching shifts.' : 'No shifts with this status.' }}</td>
           </tr>
         </tbody>
       </table>
@@ -50,7 +58,7 @@
   </div>
 </div>
 
-<p-dialog header="Add Shift" [(visible)]="visible" [modal]="true" [draggable]="false"
+<p-dialog [header]="editing ? 'Edit Shift' : 'Add Shift'" [(visible)]="visible" [modal]="true" [draggable]="false"
   [resizable]="false" [closable]="!saving" [closeOnEscape]="!saving" appendTo="body"
   [style]="{width:'580px', maxWidth:'95vw'}">
   <form [formGroup]="form" (ngSubmit)="addShiftDetails()">

@@ -4,6 +4,7 @@ import { CookieService } from 'ngx-cookie-service';
 import { Constant } from 'src/app/core/constant/constants';
 
 export interface PayrollPolicy {
+  id?: number;
   calculationType: string;
   shiftStartTime: string;
   shiftEndTime: string;
@@ -21,6 +22,7 @@ export interface PayrollPolicy {
 interface PolicyResponse {
   responseCode: number;
   responseMessage: string;
+  listPayload?: PayrollPolicy[];
   payload?: PayrollPolicy;
 }
 
@@ -33,8 +35,13 @@ export class PayrollPolicyService {
     return this.http.post<PolicyResponse>(Constant.Site_Url + 'getPayrollPolicy', { payload });
   }
 
+  getPayrollPolicyHistory() {
+    const payload = { superadminId: this.cookies.get('superadminId') };
+    return this.http.post<PolicyResponse>(Constant.Site_Url + 'getPayrollPolicyHistory', { payload });
+  }
+
   addPayrollPolicy(policy: PayrollPolicy) {
     const payload = { ...policy, superadminId: this.cookies.get('superadminId') };
-    return this.http.post<PolicyResponse>(Constant.Site_Url + 'addPayrollPolicy', { payload });
+    return this.http.post<PolicyResponse>(Constant.Site_Url + (policy.id ? 'updatePayrollPolicy' : 'addPayrollPolicy'), { payload });
   }
 }

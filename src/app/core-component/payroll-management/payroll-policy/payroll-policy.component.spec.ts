@@ -44,6 +44,22 @@ describe('PayrollPolicyComponent', () => {
     expect(component.form.controls.weeklyOff.value).toEqual(['SUNDAY', 'SATURDAY']);
   });
 
+  it('updates a selected historical policy by ID', () => {
+    lookup().flush({ responseCode: 204 });
+    component.loadHistory();
+    http.expectOne(Constant.Site_Url + 'getPayrollPolicyHistory').flush({
+      responseCode: 200, listPayload: [{ ...component.form.getRawValue(), id: 6,
+        weeklyOff: 'SUNDAY', effectiveFrom: '2025-01-01', effectiveTo: '2025-12-31' }]
+    });
+    component.openNew(component.history![0]);
+    component.addPayrollPolicy();
+    const edit = http.expectOne(Constant.Site_Url + 'updatePayrollPolicy');
+    expect(edit.request.body.payload.id).toBe(6);
+    expect(edit.request.body.payload.weeklyOff).toBe('SUNDAY');
+    edit.flush({ responseCode: 409, responseMessage: 'Policy in use' });
+    expect(component.saveError).toBe('Policy in use');
+  });
+
   it('blocks invalid thresholds and overlapping dates', () => {
     lookup().flush({ responseCode: 200, payload: {
       ...component.form.getRawValue(), weeklyOff: null, effectiveFrom: '2026-12-01', effectiveTo: '2026-12-31'

@@ -939,21 +939,6 @@ export class routes {
   public static get commonManagement(): string {
     return this.core + '/common-management';
   }
-  public static get enrollUserAttendance(): string {
-    return this.commonManagement + '/enroll-user-attendance';
-  }
-  public static get markUserAttendance(): string {
-    return this.commonManagement + '/mark-user-attendance';
-  }
-  public static get userAttendenceLogs(): string {
-    return this.commonManagement + '/user-attendence-logs';
-  }
-  public static get attendenceLocation(): string {
-    return this.commonManagement + '/attendence-location';
-  }
-  public static get userAttendenceLocation(): string {
-    return this.commonManagement + '/user-attendence-location';
-  }
   public static get usesLimit(): string {
     return this.commonManagement + '/uses-limit';
   }
@@ -968,11 +953,41 @@ export class routes {
   public static get payrollManagement(): string {
     return this.core + '/payroll-management';
   }
+  public static get enrollUserAttendance(): string {
+    return this.payrollManagement + '/enroll-user-attendance';
+  }
+  public static get markUserAttendance(): string {
+    return this.payrollManagement + '/mark-user-attendance';
+  }
+  public static get attendanceSummary(): string {
+    return this.payrollManagement + '/attendance-summary';
+  }
+  public static get attendanceCorrection(): string {
+    return this.payrollManagement + '/attendance-correction';
+  }
+  public static get userAttendenceLogs(): string {
+    return this.payrollManagement + '/user-attendence-logs';
+  }
+  public static get attendenceLocation(): string {
+    return this.payrollManagement + '/attendence-location';
+  }
+  public static get userAttendenceLocation(): string {
+    return this.payrollManagement + '/user-attendence-location';
+  }
   public static get payrollPolicy(): string {
     return this.payrollManagement + '/payroll-policy';
   }
   public static get userSalaryDetails(): string {
     return this.payrollManagement + '/user-salary-details';
+  }
+  public static get holidayDetails(): string {
+    return this.payrollManagement + '/holiday-details';
+  }
+  public static get leaveTypeMaster(): string {
+    return this.payrollManagement + '/leave-type-master';
+  }
+  public static get userLeaveBalance(): string {
+    return this.payrollManagement + '/user-leave-balance';
   }
   public static get userLeaveDetails(): string {
     return this.payrollManagement + '/user-leave-details';

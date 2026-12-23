@@ -1,8 +1,11 @@
-import { userAttendance } from '../common-management/attendance/attendance-permissions';
+import { userAttendance } from '../payroll-management/attendance/attendance-permissions';
 
 export const payrollPermissions = [
   { value: 'user-salary-details', name: 'Salary Details', group: 'Payroll' },
   { value: 'payroll-policy', name: 'Payroll Policy', group: 'Payroll' },
+  { value: 'holiday-details', name: 'Holiday Details', group: 'Payroll' },
+  { value: 'leave-type-master', name: 'Leave Type Master', group: 'Payroll' },
+  { value: 'user-leave-balance', name: 'User Leave Balance', group: 'Payroll' },
   { value: 'user-leave-details', name: 'Leave Details', group: 'Payroll' },
   { value: 'user-monthly-payroll', name: 'Monthly Payroll', group: 'Payroll' },
   { value: 'shift-details', name: 'Shift Details', group: 'Payroll' },

@@ -32,7 +32,10 @@ type EmployeeOption = Pick<Employee, 'id' | 'roleType' | 'loginId'> & { name: st
 export class UserShiftMappingComponent implements OnInit {
   @ViewChild('editor') editor!: ElementRef<HTMLDialogElement>;
 
-  openNew(): void {
+  editing?: ShiftMapping;
+
+  openNew(row?: ShiftMapping): void {
+    this.editing = row;
     this.resetDraft();
     this.editor.nativeElement.showModal();
   }
@@ -131,6 +134,7 @@ export class UserShiftMappingComponent implements OnInit {
 
   resetDraft(): void {
     this.form.reset();
+    if (this.editing) this.form.patchValue({ ...this.editing, effectiveTo: this.editing.effectiveTo || '' });
     this.success = this.saveError = '';
   }
 
@@ -143,9 +147,10 @@ export class UserShiftMappingComponent implements OnInit {
     if (!effectiveFrom) return '';
     if (effectiveTo && effectiveTo < effectiveFrom) return 'End date cannot precede the start date.';
     for (const row of this.history) {
+      if (this.editing && row.id === this.editing.id) continue;
       if ((row.effectiveTo && row.effectiveTo < effectiveFrom) ||
           (effectiveTo && row.effectiveFrom > effectiveTo)) continue;
-      if (row.effectiveTo || row.effectiveFrom >= effectiveFrom) {
+      if (this.editing || row.effectiveTo || row.effectiveFrom >= effectiveFrom) {
         return 'These dates overlap an existing shift assignment.';
       }
       if (row.shiftId === shiftId) return 'This shift is already assigned to the employee.';
@@ -155,7 +160,7 @@ export class UserShiftMappingComponent implements OnInit {
 
   get previousShift(): ShiftMapping | undefined {
     const { effectiveFrom, shiftId } = this.form.getRawValue();
-    if (!shiftId || this.periodError) return undefined;
+    if (this.editing || !shiftId || this.periodError) return undefined;
     return this.history.find(row => !row.effectiveTo && row.effectiveFrom < effectiveFrom);
   }
 
@@ -192,7 +197,7 @@ export class UserShiftMappingComponent implements OnInit {
 
     const { shiftId, effectiveFrom, effectiveTo } = this.form.getRawValue();
     this.saving = true;
-    this.mappings.addUserShiftMapping(this.employee.id, { shiftId, effectiveFrom, effectiveTo: effectiveTo || null })
+    this.mappings.addUserShiftMapping(this.employee.id, { shiftId, effectiveFrom, effectiveTo: effectiveTo || null }, this.editing?.id)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: response => {
           this.saving = false;
@@ -200,6 +205,7 @@ export class UserShiftMappingComponent implements OnInit {
             this.saveError = response.responseMessage || 'Unable to assign shift.';
             return;
           }
+          this.editing = undefined;
           this.resetDraft();
           this.editor.nativeElement.close();
           this.success = 'Shift assigned from ' + effectiveFrom + '.';

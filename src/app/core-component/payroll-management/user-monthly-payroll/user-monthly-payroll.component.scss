@@ -70,3 +70,19 @@ dialog::backdrop { background: #10182880; }
 .editor-user { display: block; margin-bottom: 18px; }
 .editor-user select { width: 100%; }
 dialog .fields { margin-bottom: 18px; }
+.org-payroll summary { cursor: pointer; font-weight: 600; }
+.org-payroll > .payroll-actions, .batch-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 14px 0;
+}
+.batch { border-block: 1px solid #e5e9f0; padding: 16px 0; margin-bottom: 12px; }
+.batch-controls > div { flex: 1 1 260px; min-width: 0; }
+.batch-controls label[for] { margin-bottom: 6px; }
+.preview, textarea { margin-top: 12px; }
+.remarks { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .batch-controls > *, .org-payroll > .payroll-actions > * { width: 100%; }
+}

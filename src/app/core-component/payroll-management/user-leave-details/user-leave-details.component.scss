@@ -79,3 +79,8 @@ dialog::backdrop { background: #10182880; }
 .editor-user { display: block; margin-bottom: 18px; }
 .editor-user select { width: 100%; }
 dialog .fields { margin-bottom: 18px; }
+.cancelled { background: #eef1f5; color: #475569; }
+td small { display: block; margin-top: 6px; color: #526079; }
+.review { width: min(480px, 94vw); overflow-wrap: anywhere; }
+.balance-note { background: #fff7ed; color: #923800; padding: 12px; margin: 12px 0; border-radius: 10px; }
+.review footer { margin-top: 20px; }

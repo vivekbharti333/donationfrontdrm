@@ -28,7 +28,7 @@
     <div class="table-responsive payroll-table">
       <table class="table datanew" aria-label="Shift assignments">
         <thead>
-          <tr><th scope="col">Shift Name</th><th scope="col">Start Time</th><th scope="col">End Time</th><th scope="col">Effective From</th><th scope="col">Effective To</th></tr>
+          <tr><th scope="col">Shift Name</th><th scope="col">Start Time</th><th scope="col">End Time</th><th scope="col">Effective From</th><th scope="col">Effective To</th><th>Actions</th></tr>
         </thead>
         <tbody>
           <tr *ngFor="let item of history">
@@ -37,9 +37,10 @@
             <td data-label="End Time">{{ item.shiftEndTime }} <small *ngIf="item.shiftEndTime < item.shiftStartTime">Next day</small></td>
             <td data-label="Effective From">{{ item.effectiveFrom | date:'dd MMM yyyy' }}</td>
             <td data-label="Effective To">{{ (item.effectiveTo | date:'dd MMM yyyy') || 'Ongoing' }}</td>
+            <td data-label="Actions"><div class="payroll-actions"><button (click)="openNew(item)" [disabled]="saving || loadingShifts">Edit</button></div></td>
           </tr>
           <tr *ngIf="!loading && !loadingUsers && !lookupError && !usersError && !history.length">
-            <td colspan="5" class="text-center">{{ employee ? 'No assignments found.' : 'No active employees found.' }}</td>
+            <td colspan="6" class="text-center">{{ employee ? 'No assignments found.' : 'No active employees found.' }}</td>
           </tr>
         </tbody>
       </table>
@@ -51,7 +52,7 @@
 <dialog #editor aria-labelledby="editorTitle" (cancel)="saving && $event.preventDefault()">
   <section>
     <div class="editor-heading">
-      <h2 id="editorTitle">Add Shift Assignment</h2>
+      <h2 id="editorTitle">{{ editing ? 'Edit' : 'Add' }} Shift Assignment</h2>
       <button type="button" aria-label="Close" [disabled]="saving" (click)="editor.close()">&times;</button>
     </div>
     <p><strong>{{ employee?.label }}</strong></p>
@@ -90,7 +91,7 @@
         <footer>
           <button type="button" (click)="editor.close()">Cancel</button>
           <button type="button" (click)="resetDraft()">Reset</button>
-          <button class="primary" type="submit">{{ saving ? 'Saving…' : 'Assign Shift' }}</button>
+          <button class="primary" type="submit">{{ saving ? 'Saving…' : editing ? 'Save changes' : 'Assign Shift' }}</button>
         </footer>
       </fieldset>
     </form>

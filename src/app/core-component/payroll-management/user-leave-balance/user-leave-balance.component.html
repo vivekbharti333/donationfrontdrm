@@ -1,0 +1,105 @@
+<div class="page-header">
+  <div class="page-title">
+    <h4>User Leave Balance</h4>
+    <h6>Allocate paid leave and review days used by each employee.</h6>
+  </div>
+  <div class="page-btn">
+    <button type="button" class="btn btn-added" (click)="load()"
+      [disabled]="!employee || !validYear || loading || saving">
+      <i class="feather icon-refresh-cw me-2" aria-hidden="true"></i>Refresh
+    </button>
+  </div>
+</div>
+<p role="alert" class="alert alert-danger" *ngIf="usersError">
+  {{ usersError }} <button class="btn btn-link" (click)="loadEmployees()">Retry</button>
+</p>
+<p role="status" class="alert alert-success" *ngIf="notice">{{ notice }}</p>
+
+<div class="card table-list-card payroll-card" *ngIf="!usersError">
+  <div class="card-body payroll-body">
+    <div class="payroll-toolbar">
+      <div>
+        <label for="balanceEmployee">Employee</label>
+        <p-dropdown inputId="balanceEmployee" [options]="employees" optionLabel="label" [filter]="true"
+          filterPlaceholder="Search by name or login ID" appendTo="body" [style]="{width:'100%'}"
+          [placeholder]="loadingUsers ? 'Loading employees…' : 'Select employee'"
+          [disabled]="loadingUsers || saving" [ngModel]="employee" (ngModelChange)="employee = $event; load()">
+        </p-dropdown>
+      </div>
+      <div>
+        <label for="balanceYear">Leave year</label>
+        <input id="balanceYear" type="number" class="form-control" required min="1000" max="9999" step="1"
+          [disabled]="saving" [ngModel]="year" (ngModelChange)="year = $event; load()">
+      </div>
+    </div>
+    <p class="message" role="alert" *ngIf="!validYear">Enter a four-digit year.</p>
+    <p class="message" role="alert" *ngIf="loadError">{{ loadError }} <button class="btn btn-link" (click)="load()">Retry</button></p>
+    <p class="message" role="status" *ngIf="loading">Loading leave balances…</p>
+    <p class="message" *ngIf="!loadingUsers && !employees.length">No active employees found.</p>
+    <ng-container *ngIf="employee && validYear && !loading && !loadError">
+      <p class="message" *ngIf="!rows.length">Create an active paid leave type in Leave Type Master to allocate leave.</p>
+      <div *ngIf="rows.length" class="table-responsive payroll-table">
+        <table class="table datanew" aria-label="Leave balances in days">
+          <thead><tr>
+            <th scope="col">Leave type</th><th scope="col">Annual quota</th><th scope="col">Allocated</th>
+            <th scope="col">Used</th><th scope="col">Remaining</th><th scope="col">Actions</th>
+          </tr></thead>
+          <tbody>
+            <tr *ngFor="let row of rows">
+              <th scope="row" data-label="Leave type">{{ row.type.leaveName }} ({{ row.type.leaveType }})</th>
+              <td data-label="Annual quota">{{ row.type.annualQuota | number:'1.0-2' }}</td>
+              <ng-container *ngIf="row.balance as b; else unallocated">
+                <td data-label="Allocated">{{ b.allocatedDays | number:'1.0-2' }}</td>
+                <td data-label="Used">{{ b.usedDays | number:'1.0-2' }}</td>
+                <td data-label="Remaining"><strong>{{ (b.remainingDays ?? (b.allocatedDays - b.usedDays)) | number:'1.0-2' }}</strong></td>
+              </ng-container>
+              <ng-template #unallocated>
+                <td data-label="Allocated">Not allocated</td><td data-label="Used">—</td><td data-label="Remaining">—</td>
+              </ng-template>
+              <td data-label="Actions">
+                <div class="payroll-actions" *ngIf="row.type.active && row.type.isPaid; else locked">
+                  <button type="button" [disabled]="saving" (click)="open(row)">{{ row.balance ? 'Edit' : 'Allocate' }}</button>
+                </div>
+                <ng-template #locked>{{ row.type.active ? 'Unpaid' : 'Inactive' }} · Read only</ng-template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+  </div>
+</div>
+
+<dialog #editor aria-labelledby="allocationTitle" (cancel)="saving && $event.preventDefault()">
+  <form *ngIf="selected as row" (ngSubmit)="save()">
+    <fieldset [disabled]="saving">
+      <h2 id="allocationTitle">{{ row.balance ? 'Edit allocation' : 'Allocate leave' }}</h2>
+      <p>{{ employee?.label }} · {{ year }}</p>
+      <div class="summary">
+        <strong>{{ row.type.leaveName }}</strong>
+        <span>Annual quota · {{ row.type.annualQuota | number:'1.0-2' }} days</span>
+        <span *ngIf="row.balance as b">Already used · {{ b.usedDays | number:'1.0-2' }} days</span>
+      </div>
+      <ng-container *ngIf="!row.balance">
+        <p *ngIf="futureCarry">Carry-forward is available after the prior year ends. Enter the full total to allocate early.</p>
+        <label *ngIf="!futureCarry" class="choice">
+          <input type="checkbox" [(ngModel)]="automatic" name="automatic" (ngModelChange)="saveError = ''">
+          Use annual quota{{ row.type.carryForwardAllowed ? ' plus unused days from ' + (year - 1) : '' }}
+        </label>
+      </ng-container>
+      <ng-container *ngIf="!automatic">
+        <label for="allocationDays">Total allocated days</label>
+        <input id="allocationDays" type="number" class="form-control" name="days" required
+          [min]="row.balance?.usedDays ?? 0" max="99999.99" step="0.01" [(ngModel)]="days" (ngModelChange)="saveError = ''">
+        <small>Enter the full yearly total, including any carry-forward.</small>
+        <p *ngIf="days !== null && !amountError">Remaining after save · {{ (days - (row.balance?.usedDays ?? 0)) | number:'1.0-2' }} days</p>
+        <p role="alert" *ngIf="days !== null && amountError">{{ amountError }}</p>
+      </ng-container>
+      <p role="alert" *ngIf="saveError">{{ saveError }}</p>
+      <footer>
+        <button type="button" class="btn btn-light" (click)="editor.close()">Cancel</button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving || !!amountError">{{ saving ? 'Saving…' : row.balance ? 'Save changes' : 'Allocate leave' }}</button>
+      </footer>
+    </fieldset>
+  </form>
+</dialog>

@@ -8,7 +8,7 @@ import { DialogModule } from 'primeng/dialog';
 import { catchError, from, mergeMap, map, of, Subscription } from 'rxjs';
 import { Constant } from 'src/app/core/constant/constants';
 import { UserManagementService } from '../../user-management/user-management.service';
-import { SalaryDetails, UserSalaryDetailsService } from './user-salary-details.service';
+import { Adjustment, SalaryDetails, UserSalaryDetailsService } from './user-salary-details.service';
 
 interface Employee {
   id: number;
@@ -95,6 +95,74 @@ export class UserSalaryDetailsComponent implements OnInit {
     });
   }
 
+  adjustments?: Adjustment[];
+  adjustmentError = '';
+  adjustmentId?: number;
+  adjustmentMonth = '';
+  adjustmentType = 'BONUS';
+  amount: number | null = null;
+  reason = '';
+
+  prepareAdjustment(row?: Adjustment): void {
+    this.adjustmentId = row?.id;
+    this.adjustmentMonth = row ? row.salaryYear + '-' + String(row.salaryMonth).padStart(2, '0') : '';
+    this.adjustmentType = row?.adjustmentType || 'BONUS';
+    this.amount = row?.amount ?? null;
+    this.reason = row?.reason || '';
+  }
+
+  saveAdjustment(): void {
+    if (!this.amount || this.amount <= 0 || !this.adjustmentMonth) return;
+    const [salaryYear, salaryMonth] = this.adjustmentMonth.split('-').map(Number);
+    this.loadAdjustments({ id: this.adjustmentId, salaryYear, salaryMonth, amount: this.amount,
+      adjustmentType: this.adjustmentType, reason: this.reason.trim() });
+  }
+
+  loadAdjustments(change?: Partial<Adjustment>): void {
+    if (!this.employee || this.saving) return;
+    if (change?.approvalStatus && !confirm('Set adjustment to ' + change.approvalStatus + '?')) return;
+    this.saving = true;
+    this.adjustmentError = '';
+    this.salaries.adjustments(this.employee.id, change).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: r => {
+        this.saving = false;
+        if (+r.responseCode === 200 && change) {
+          this.prepareAdjustment();
+          this.loadAdjustments();
+        } else if (!change && [200, 204].includes(+r.responseCode)) this.adjustments = r.listPayload || [];
+        else this.adjustmentError = r.responseMessage || 'Could not process adjustments.';
+      },
+      error: () => { this.saving = false; this.adjustmentError = 'Reload to verify adjustments.'; }
+    });
+  }
+
+  history: SalaryDetails[] = [];
+  editing?: SalaryDetails;
+
+  edit(row?: SalaryDetails): void {
+    this.editing = row;
+    this.resetDraft();
+  }
+
+  toggle(row: SalaryDetails): void {
+    if (!row.id || !this.employee || this.saving) return;
+    const status = row.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    if (!confirm('Set salary starting ' + row.effectiveFrom + ' to ' + status + '?')) return;
+    this.saving = true;
+    this.salaries.updateUserSalaryStatus(this.employee.id, row.id, status)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: r => {
+          this.saving = false;
+          if (+r.responseCode !== 200) this.saveError = r.responseMessage || 'Unable to change salary status.';
+          else {
+            this.getUserSalaryDetails();
+            this.showPage(this.page);
+          }
+        },
+        error: () => { this.saving = false; this.saveError = 'Reload to verify salary status.'; }
+      });
+  }
+
   visible = false;
   search = '';
   page = 0;
@@ -127,6 +195,9 @@ export class UserSalaryDetailsComponent implements OnInit {
   }
 
   selectEmployee(employee: EmployeeOption | null): void {
+    this.adjustments = undefined;
+    this.adjustmentError = '';
+    this.prepareAdjustment();
     this.employee = employee;
     this.success = '';
     this.getUserSalaryDetails();
@@ -134,6 +205,8 @@ export class UserSalaryDetailsComponent implements OnInit {
 
   getUserSalaryDetails(): void {
     this.lookup?.unsubscribe();
+    this.history = [];
+    this.editing = undefined;
     this.current = undefined;
     this.lookupError = '';
     this.loading = false;
@@ -141,13 +214,15 @@ export class UserSalaryDetailsComponent implements OnInit {
     if (!this.employee) return;
 
     this.loading = true;
-    this.lookup = this.salaries.getUserSalaryDetails(this.employee.id)
+    this.lookup = this.salaries.getUserSalaryHistory(this.employee.id)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: response => {
           this.loading = false;
           if (+response.responseCode === 204) return;
-          if (+response.responseCode === 200 && response.payload) {
-            this.current = response.payload;
+          if (+response.responseCode === 200 && Array.isArray(response.listPayload)) {
+            this.history = response.listPayload;
+            this.current = this.history.filter(r => r.status === 'ACTIVE')
+              .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
             this.resetDraft();
           } else {
             this.lookupError = response.responseMessage || 'Unable to load salary.';
@@ -162,7 +237,7 @@ export class UserSalaryDetailsComponent implements OnInit {
 
   resetDraft(): void {
     this.saveError = '';
-    this.form.reset({
+    this.form.reset(this.editing ? { ...this.editing, effectiveTo: this.editing.effectiveTo || '' } : {
       monthlySalary: this.current?.monthlySalary ?? null,
       overtimeRate: this.current?.overtimeRate ?? 0
     });
@@ -172,6 +247,11 @@ export class UserSalaryDetailsComponent implements OnInit {
     const { effectiveFrom, effectiveTo } = this.form.getRawValue();
     if (!effectiveFrom) return '';
     if (effectiveTo && effectiveTo < effectiveFrom) return 'End date must be on or after the start date.';
+    if (this.editing) {
+      const overlap = this.history.some(r => r.id !== this.editing?.id && r.status === 'ACTIVE' &&
+        (!effectiveTo || r.effectiveFrom <= effectiveTo) && (!r.effectiveTo || effectiveFrom <= r.effectiveTo));
+      return overlap ? 'This period overlaps another active salary.' : '';
+    }
     if (this.current && effectiveFrom <= (this.current.effectiveTo || this.current.effectiveFrom)) {
       return 'Choose a start date after ' + (this.current.effectiveTo || this.current.effectiveFrom) + '.';
     }
@@ -186,7 +266,8 @@ export class UserSalaryDetailsComponent implements OnInit {
 
     this.saving = true;
     this.success = this.saveError = '';
-    this.salaries.addUserSalaryDetails(this.employee.id, {
+    this.salaries.saveSalary(this.employee.id, {
+      ...(this.editing ? { id: this.editing.id } : {}),
       monthlySalary, overtimeRate, effectiveFrom, effectiveTo: effectiveTo || null
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {

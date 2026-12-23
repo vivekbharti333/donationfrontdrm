@@ -48,6 +48,20 @@ describe('ShiftDetailsComponent', () => {
     expect(component.form.controls.shiftName.value).toBe('');
   });
 
+  it('edits a shift without treating its own name as a duplicate', () => {
+    const row = { id: 4, status: 'ACTIVE', shiftName: 'Night', shiftStartTime: '22:00', shiftEndTime: '06:00',
+      breakMinutes: 30, graceMinutes: 10, workingHours: 7.5 };
+    lookup().flush({ responseCode: 200, listPayload: [row] });
+    component.openNew(row);
+    component.form.patchValue({ graceMinutes: 8 });
+    component.addShiftDetails();
+    const edit = http.expectOne(Constant.Site_Url + 'updateShiftDetails');
+    expect(edit.request.body.payload.id).toBe(4);
+    expect(edit.request.body.payload.graceMinutes).toBe(8);
+    edit.flush({ responseCode: 200 });
+    lookup().flush({ responseCode: 204 });
+  });
+
   it('blocks duplicate names, equal times and invalid break or grace minutes', () => {
     lookup().flush({ responseCode: 200, listPayload: [{ shiftName: 'General' }] });
     component.form.patchValue({ shiftName: ' general ' });

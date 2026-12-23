@@ -1,0 +1,103 @@
+<div class="page-header">
+  <div class="page-title">
+    <h4>Leave Type Master</h4>
+    <h6>Set annual leave quotas, payment rules and carry-forward options.</h6>
+  </div>
+  <div class="page-btn">
+    <button type="button" class="btn btn-added" [disabled]="loading || saving || !!loadError" (click)="open()">
+      <i class="feather icon-plus-circle me-2" aria-hidden="true"></i>Add Leave Type
+    </button>
+  </div>
+</div>
+
+<p class="alert alert-success" role="status" *ngIf="notice">{{ notice }}</p>
+<p class="alert alert-danger" role="alert" *ngIf="loadError">
+  {{ loadError }} <button type="button" class="btn btn-link" (click)="load()">Retry</button>
+</p>
+<p class="alert alert-danger" role="alert" *ngIf="saveError && !editor.open">{{ saveError }}</p>
+
+<div class="card table-list-card payroll-card" *ngIf="!loadError">
+  <div class="card-body payroll-body" *ngIf="filtered as rows">
+    <div class="payroll-toolbar">
+      <div class="payroll-search">
+        <i class="feather icon-search" aria-hidden="true"></i>
+        <input type="search" aria-label="Search leave types" placeholder="Search by code or name" [(ngModel)]="search">
+      </div>
+      <span class="payroll-count"><strong>{{ rows.length }}</strong> Leave types</span>
+    </div>
+    <div class="payroll-actions filters">
+      <button type="button" *ngFor="let option of ['All', 'Active', 'Inactive']"
+        [attr.aria-pressed]="status === option" (click)="status = option">{{ option }}</button>
+      <button type="button" class="ms-auto" [disabled]="loading || saving"
+        (click)="notice = saveError = ''; load()">Refresh</button>
+    </div>
+    <div class="table-responsive payroll-table">
+      <table class="table datanew" aria-label="Leave types">
+        <thead>
+          <tr>
+            <th scope="col">Code</th><th scope="col">Leave name</th><th scope="col">Payment</th>
+            <th scope="col">Annual quota</th><th scope="col">Carry forward</th>
+            <th scope="col">Status</th><th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of rows">
+            <th scope="row" data-label="Code">{{ row.leaveType }}</th>
+            <td data-label="Leave name">{{ row.leaveName }}</td>
+            <td data-label="Payment">{{ row.isPaid ? 'Paid' : 'Unpaid' }}</td>
+            <td data-label="Annual quota">{{ row.annualQuota | number:'1.0-2' }} days</td>
+            <td data-label="Carry forward">{{ row.carryForwardAllowed ? 'Yes' : 'No' }}</td>
+            <td data-label="Status"><span class="payroll-pill" [class.paid]="row.active">{{ row.active ? 'Active' : 'Inactive' }}</span></td>
+            <td data-label="Actions">
+              <div class="payroll-actions">
+                <button type="button" [disabled]="saving" (click)="open(row)">Edit</button>
+                <button type="button" [disabled]="saving" (click)="toggle(row)">{{ row.active ? 'Deactivate' : 'Activate' }}</button>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="!rows.length">
+            <td colspan="7" class="text-center" role="status">{{ loading ? 'Loading leave types…' :
+              types.length ? 'No matching leave types.' : 'No leave types yet. Add a leave type to get started.' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<dialog #editor aria-labelledby="leaveTitle" (cancel)="saving && $event.preventDefault()" (close)="saveError = ''">
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <fieldset [disabled]="saving">
+      <h2 id="leaveTitle">{{ editing ? 'Edit leave type' : 'Add leave type' }}</h2>
+      <label>Leave code
+        <input class="form-control" formControlName="leaveType" required maxlength="30" [readOnly]="!!editing" placeholder="e.g. CL">
+      </label>
+      <small>{{ editing ? 'The code is fixed.' : 'Codes are saved in uppercase and cannot be changed later.' }}</small>
+      <p role="alert" *ngIf="form.controls.leaveType.touched && form.controls.leaveType.invalid">Enter a leave code.</p>
+      <label>Leave name
+        <input class="form-control" formControlName="leaveName" required maxlength="100" placeholder="e.g. Casual Leave">
+      </label>
+      <p role="alert" *ngIf="form.controls.leaveName.touched && form.controls.leaveName.invalid">Enter a leave name.</p>
+      <div class="row">
+        <label class="col-sm-6">Payment
+          <select class="form-select" formControlName="isPaid">
+            <option [ngValue]="true">Paid</option>
+            <option [ngValue]="false">Unpaid</option>
+          </select>
+        </label>
+        <label class="col-sm-6">Annual quota (days)
+          <input class="form-control" type="number" formControlName="annualQuota" required min="0" max="99999.99" step="0.01">
+        </label>
+      </div>
+      <p role="alert" *ngIf="form.controls.annualQuota.touched && form.controls.annualQuota.invalid">
+        Enter 0 to 99,999.99 days with up to two decimal places.
+      </p>
+      <label class="carry"><input type="checkbox" formControlName="carryForwardAllowed"> Carry unused days into the next year</label>
+      <p *ngIf="saveError" role="alert">{{ saveError }}</p>
+      <footer>
+        <button class="btn btn-light" type="button" (click)="editor.close()">Cancel</button>
+        <button class="btn btn-primary" type="submit">{{ saving ? 'Saving…' : editing ? 'Save changes' : 'Create leave type' }}</button>
+      </footer>
+    </fieldset>
+  </form>
+</dialog>

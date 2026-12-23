@@ -6,7 +6,7 @@
   <div class="page-btn">
     <button type="button" class="btn btn-added" (click)="openNew()"
       [disabled]="!employee || loading || saving || !!usersError">
-      <i class="feather icon-plus-circle me-2"></i>Add New
+      <i class="feather icon-plus-circle me-2"></i>Add Leave
     </button>
   </div>
 </div>
@@ -26,6 +26,15 @@
       <fieldset class="filters" [disabled]="!employee || saving">
         <label>From<input type="date" formControlName="fromDate"></label>
         <label>To<input type="date" formControlName="toDate"></label>
+        <label>Status
+          <select formControlName="approvalStatus">
+            <option value="">All statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="APPROVED">Approved</option>
+            <option value="REJECTED">Rejected</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
+        </label>
         <button class="apply" type="submit">Apply</button>
         <button type="button" (click)="filters.reset(); getUserLeaveDetails()">Clear</button>
       </fieldset>
@@ -38,12 +47,12 @@
         <thead>
           <tr>
             <th scope="col">Leave type</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Days</th>
-            <th scope="col">Payment</th><th scope="col">Reason</th><th scope="col">Status</th>
+            <th scope="col">Payment</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let item of history">
-            <td data-label="Leave type">{{ item.leaveType.split('_').join(' ') | titlecase }}</td>
+            <td data-label="Leave type">{{ item.leaveType || 'Unlinked' }}</td>
             <td data-label="From">{{ item.fromDate | date:'dd MMM yyyy' }}</td>
             <td data-label="To">{{ item.toDate | date:'dd MMM yyyy' }}</td>
             <td data-label="Days">{{ item.totalDays }}</td>
@@ -51,11 +60,21 @@
             <td class="reason" data-label="Reason">{{ item.reason || '—' }}</td>
             <td data-label="Status">
               <span class="status" [class.approved]="item.approvalStatus === 'APPROVED'"
+                [class.cancelled]="item.approvalStatus === 'CANCELLED'"
                 [class.rejected]="item.approvalStatus === 'REJECTED'">{{ item.approvalStatus | titlecase }}</span>
+              <small *ngIf="item.approvedBy">Approved by {{ item.approvedBy }}</small>
             </td>
+            <td data-label="Actions"><div class="payroll-actions">
+              <ng-container *ngIf="item.approvalStatus === 'PENDING'">
+                <button [disabled]="saving" (click)="openNew(item)">Edit</button>
+                <button [disabled]="saving" (click)="changeStatus(item, 'APPROVED')">Approve</button>
+                <button [disabled]="saving" (click)="changeStatus(item, 'REJECTED')">Reject</button>
+              </ng-container>
+              <button *ngIf="['PENDING','APPROVED'].includes(item.approvalStatus)" [disabled]="saving" (click)="changeStatus(item, 'CANCELLED')">Cancel</button>
+            </div></td>
           </tr>
           <tr *ngIf="!loading && !loadingUsers && !lookupError && !usersError && !history.length">
-            <td colspan="7" class="text-center">{{ employee ? 'No leave records found.' : 'No active employees found.' }}</td>
+            <td colspan="8" class="text-center">{{ employee ? 'No leave records found.' : 'No active employees found.' }}</td>
           </tr>
         </tbody>
       </table>
@@ -67,33 +86,35 @@
 <dialog #editor aria-labelledby="editorTitle" (cancel)="saving && $event.preventDefault()">
   <section>
     <div class="editor-heading">
-      <h2 id="editorTitle">Add Leave Details</h2>
+      <h2 id="editorTitle">{{ editing ? 'Edit' : 'Add' }} Leave Details</h2>
       <button type="button" aria-label="Close" [disabled]="saving" (click)="editor.close()">&times;</button>
     </div>
 
     <label class="editor-user">Employee
-      <select [(ngModel)]="draftEmployee" [disabled]="saving" required>
+      <select [ngModel]="draftEmployee" (ngModelChange)="draftEmployee = $event; checkBalance()" [disabled]="saving || !!editing" required>
         <option [ngValue]="null" disabled>Select an employee</option>
         <option *ngFor="let user of employees" [ngValue]="user">{{ user.label }}</option>
       </select>
     </label>
+    <p role="status" *ngIf="typesLoading">Loading active leave types…</p>
+    <p role="alert" *ngIf="typesError">{{ typesError }} <button type="button" (click)="loadTypes()">Retry</button></p>
     <form [formGroup]="form" (ngSubmit)="addUserLeaveDetails()">
-      <fieldset [disabled]="saving">
+      <fieldset [disabled]="saving || typesLoading || !!typesError">
         <div class="fields">
           <label>Leave type
-            <select formControlName="leaveType">
-              <option *ngFor="let type of types" [value]="type">{{ type.replace('_', ' ') | titlecase }}</option>
+            <select formControlName="leaveType" (change)="checkBalance()">
+              <option value="" disabled>Select leave type</option>
+              <option *ngFor="let type of types" [value]="type.leaveType">{{ type.leaveName || type.leaveType }}</option>
             </select>
           </label>
-          <label>Payment
-            <select formControlName="isPaid">
-              <option [ngValue]="true">Paid</option>
-              <option [ngValue]="false">Unpaid</option>
-            </select>
-          </label>
-          <label>From date<input type="date" formControlName="fromDate" required></label>
+          <label>Payment<input readonly [value]="selectedType ? (selectedType.isPaid ? 'Paid' : 'Unpaid') : '—'"></label>
+          <label>From date<input type="date" formControlName="fromDate" (change)="checkBalance()" required></label>
           <label>To date<input type="date" formControlName="toDate" [min]="form.controls.fromDate.value" required></label>
         </div>
+        <p role="status" *ngIf="balance">{{ balance }}</p>
+        <p class="balance-note" *ngIf="available !== undefined && totalDays > available && !periodError">
+          This exceeds the remaining balance. You can submit the request, but approval requires enough paid leave.
+        </p>
         <div class="duration">
           <label><input type="checkbox" formControlName="halfDay"> Half day</label>
           <strong>{{ periodError ? '—' : totalDays }} {{ totalDays === 1 ? 'day' : 'days' }}</strong>
@@ -102,15 +123,39 @@
         <label>Reason <span>(optional)</span>
           <textarea formControlName="reason" rows="3" maxlength="500" placeholder="Enter a reason for leave"></textarea>
         </label>
-        <p role="alert" *ngIf="form.touched && form.invalid">Enter both leave dates.</p>
+        <p role="alert" *ngIf="form.touched && form.invalid">Choose a leave type and both dates.</p>
         <p role="alert" *ngIf="periodError || saveError">{{ periodError || saveError }}</p>
 
         <footer>
           <button type="button" (click)="editor.close()">Cancel</button>
           <button type="button" (click)="resetDraft()">Reset</button>
-          <button class="primary" type="submit" [disabled]="!draftEmployee">{{ saving ? 'Saving…' : 'Submit Leave' }}</button>
+          <button class="primary" type="submit" [disabled]="!draftEmployee || !selectedType">{{ saving ? 'Saving…' : editing ? 'Save changes' : 'Submit leave' }}</button>
         </footer>
       </fieldset>
     </form>
+  </section>
+</dialog>
+
+<dialog #review class="review" aria-labelledby="reviewTitle" (cancel)="$event.preventDefault(); closeReview()">
+  <section *ngIf="decision as choice">
+    <h2 id="reviewTitle">{{ actions[choice.status] }} leave?</h2>
+    <p><strong>{{ employee?.label }}</strong> · {{ choice.item.leaveType }} · {{ choice.item.isPaid ? 'Paid' : 'Unpaid' }}</p>
+    <p>{{ choice.item.fromDate | date:'dd MMM yyyy' }} – {{ choice.item.toDate | date:'dd MMM yyyy' }}
+      · {{ choice.item.totalDays }} {{ choice.item.totalDays === 1 ? 'day' : 'days' }}</p>
+    <p *ngIf="choice.item.reason">{{ choice.item.reason }}</p>
+    <p role="status" *ngIf="checking">Checking the annual balance…</p>
+    <div class="balance-note" *ngIf="remaining !== undefined && projected !== undefined">
+      <strong>{{ choice.item.fromDate | date:'yyyy' }} leave balance</strong>
+      <div>Remaining now · {{ remaining | number:'1.0-2' }} days</div>
+      <div>After this change · {{ projected | number:'1.0-2' }} days</div>
+    </div>
+    <p *ngIf="choice.affectsPayroll">This affects attendance and any unpaid payroll draft. Approved or paid months are locked.</p>
+    <p role="alert" *ngIf="reviewError">{{ reviewError }}</p>
+    <footer>
+      <button type="button" [disabled]="saving" (click)="closeReview()">Back</button>
+      <button type="button" class="primary" [disabled]="saving || checking || !!reviewError" (click)="confirmStatus()">
+        {{ saving ? 'Saving…' : actions[choice.status] + ' leave' }}
+      </button>
+    </footer>
   </section>
 </dialog>

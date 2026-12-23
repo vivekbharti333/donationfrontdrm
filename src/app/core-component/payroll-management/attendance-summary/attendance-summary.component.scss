@@ -1,0 +1,53 @@
+.controls, .operations, .section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 22px;
+}
+.controls {
+  align-items: flex-end;
+  > * { flex: 1 1 160px; min-width: 0; }
+  .employee { flex: 2 1 260px; }
+  label { display: block; font-weight: 500; margin: 0; }
+  .employee label { margin-bottom: 6px; }
+  .form-control, .form-select { margin-top: 6px; min-height: 42px; }
+}
+.operations {
+  background: #f9fafb;
+  padding-block: 8px;
+  color: #475467;
+  font-size: 13px;
+}
+.section-title {
+  padding-bottom: 10px;
+  color: #526079;
+  h5 { margin: 0; font-size: 16px; font-weight: 600; color: #223248; }
+}
+.message { margin: 10px 22px 18px; }
+[role=alert] { color: #b42318; }
+.metrics {
+  margin: 4px 22px 20px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  background: #e8ecf1;
+  border: 1px solid #e8ecf1;
+  border-radius: 12px;
+  overflow: hidden;
+  > div { display: flex; flex-direction: column; justify-content: space-between; background: white; padding: 14px; }
+  dt { font-size: 13px; font-weight: 500; color: #526079; }
+  dd { margin: 5px 0 0; font-size: 20px; font-weight: 600; color: #223248; }
+}
+.unresolved { margin: 0 22px 18px; background: #fff7ed; color: #9a3412; padding: 12px; border-radius: 8px; }
+.payroll-pill.flagged { background: #fef2f2; color: #b42318; }
+small { display: block; color: #9a3412; }
+@media (max-width: 1150px) {
+  .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 14px; }
+  .controls, .operations, .section-title { padding-inline: 14px; }
+  .payroll-actions { width: 100%; button { flex: 1; } }
+}

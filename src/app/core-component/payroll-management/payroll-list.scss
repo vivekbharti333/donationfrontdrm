@@ -229,3 +229,21 @@
   form footer button.primary { flex-basis: 100%; }
   .payroll-card .filters label { grid-column: 1 / -1; }
 }
+
+.payroll-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: .5rem 0;
+
+  button:not(.payroll-action) {
+    background: #fff8f1;
+    color: #923800;
+    border: 1px solid #f5c497;
+    border-radius: 6px;
+    padding: .4rem .65rem;
+    &:hover:enabled, &[aria-pressed="true"] { background: #ffe5cc; }
+    &:disabled { opacity: .55; cursor: default; }
+  }
+}

@@ -1,0 +1,26 @@
+.payroll-card { padding-bottom: 20px; }
+.payroll-toolbar { align-items: end; }
+@media (min-width: 768px) {
+  .payroll-toolbar { grid-template-columns: minmax(0, 420px) 140px; }
+}
+label { display: block; font-weight: 500; margin-bottom: 6px; }
+.form-control { min-height: 42px; }
+.message { margin: 18px 22px 0; }
+[role=alert] { color: #ad261d; }
+dialog {
+  width: min(460px, 94vw);
+  margin: auto;
+  padding: clamp(16px, 4vw, 28px);
+  border: none;
+  border-radius: 16px;
+  color: #223248;
+  box-shadow: 0 12px 50px #0f172a33;
+
+  &::backdrop { background: #11182780; }
+  h2 { font-size: 21px; font-weight: 600; }
+  .summary { display: grid; gap: 4px; padding: 14px; background: #fff7ed; border-radius: 10px; margin-bottom: 18px; }
+  .choice { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  input[type=checkbox] { accent-color: #ea7514; width: 17px; height: 17px; }
+  small { color: #526079; display: block; margin: 6px 0 12px; }
+  footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+}

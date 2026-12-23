@@ -26,6 +26,8 @@ export class ShiftDetailsComponent implements OnInit {
     graceMinutes: [0, this.minutes]
   });
 
+  editing?: ShiftRecord;
+  status = 'ACTIVE';
   shifts: ShiftRecord[] = [];
   visible = false;
   search = '';
@@ -73,7 +75,7 @@ export class ShiftDetailsComponent implements OnInit {
     }
     this.loading = true;
     this.loadError = '';
-    this.service.getShiftDetails().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.getShiftDetails(undefined, this.status).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         this.loading = false;
         if (+response.responseCode === 204) {
@@ -96,13 +98,31 @@ export class ShiftDetailsComponent implements OnInit {
     return query ? this.shifts.filter(shift => shift.shiftName.toLowerCase().includes(query)) : this.shifts;
   }
 
-  openNew(): void {
+  changeStatus(shift: ShiftRecord): void {
+    const next = this.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    if (this.saving || !confirm('Set ' + shift.shiftName + ' to ' + next + '?')) return;
+    this.saving = true;
+    this.success = this.saveError = '';
+    this.service.updateShiftStatus(shift.id, next).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: r => {
+        this.saving = false;
+        if (+r.responseCode !== 200) { this.saveError = r.responseMessage || 'Status change failed.'; return; }
+        this.success = 'Shift status updated.';
+        this.getShiftDetails();
+      },
+      error: () => { this.saving = false; this.saveError = 'Check the shift before retrying.'; }
+    });
+  }
+
+  openNew(row?: ShiftRecord): void {
+    this.editing = row;
     this.resetDraft();
     this.visible = true;
   }
 
   resetDraft(): void {
     this.form.reset();
+    if (this.editing) this.form.patchValue(this.editing);
     this.saveError = this.success = '';
   }
 
@@ -114,13 +134,13 @@ export class ShiftDetailsComponent implements OnInit {
 
     const details = this.form.getRawValue();
     details.shiftName = details.shiftName.trim();
-    if (this.shifts.some(shift => shift.shiftName.toLowerCase() === details.shiftName.toLowerCase())) {
+    if (this.shifts.some(shift => this.status === 'ACTIVE' && (!this.editing || shift.id !== this.editing.id) && shift.shiftName.toLowerCase() === details.shiftName.toLowerCase())) {
       this.saveError = 'An active shift with this name already exists.';
       return;
     }
 
     this.saving = true;
-    this.service.addShiftDetails(details).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.addShiftDetails(details, this.editing?.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         this.saving = false;
         if (+response.responseCode !== 200) {
@@ -128,6 +148,8 @@ export class ShiftDetailsComponent implements OnInit {
           return;
         }
         this.visible = false;
+        if (!this.editing) this.status = 'ACTIVE';
+        this.editing = undefined;
         this.search = "";
         this.resetDraft();
         this.success = details.shiftName + ' saved successfully.';

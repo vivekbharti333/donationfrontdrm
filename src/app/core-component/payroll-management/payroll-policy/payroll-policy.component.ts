@@ -74,6 +74,7 @@ export class PayrollPolicyComponent implements OnInit {
           this.current = undefined;
         } else if (+response.responseCode === 200 && response.payload) {
           this.current = response.payload;
+          this.resetDraft();
         } else {
           this.loadError = response.responseMessage || 'Unable to load payroll policy.';
           return;
@@ -87,7 +88,26 @@ export class PayrollPolicyComponent implements OnInit {
     });
   }
 
-  openNew(): void {
+  history?: PayrollPolicy[];
+  editing?: PayrollPolicy;
+  historyError = '';
+
+  loadHistory(): void {
+    this.historyError = '';
+    this.loading = true;
+    this.service.getPayrollPolicyHistory().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: r => {
+        this.loading = false;
+        if (+r.responseCode === 204) this.history = [];
+        else if (+r.responseCode === 200 && r.listPayload) this.history = r.listPayload;
+        else this.historyError = r.responseMessage || 'Unable to load policy history.';
+      },
+      error: () => { this.loading = false; this.historyError = 'Could not load policy history.'; }
+    });
+  }
+
+  openNew(row?: PayrollPolicy): void {
+    this.editing = row;
     this.success = '';
     this.resetDraft();
     this.policyDialog.nativeElement.showModal();
@@ -96,12 +116,13 @@ export class PayrollPolicyComponent implements OnInit {
   resetDraft(): void {
     this.saveError = '';
     this.form.reset();
-    if (this.current) {
+    const policy = this.editing || this.current;
+    if (policy) {
       this.form.patchValue({
-        ...this.current,
-        weeklyOff: (this.current.weeklyOff || '').split(',').map(day => day.trim().toUpperCase()).filter(Boolean),
-        effectiveFrom: '',
-        effectiveTo: ''
+        ...policy,
+        weeklyOff: (policy.weeklyOff || '').split(',').map(day => day.trim().toUpperCase()).filter(Boolean),
+        effectiveFrom: this.editing?.effectiveFrom || '',
+        effectiveTo: this.editing?.effectiveTo || ''
       });
     }
   }
@@ -129,7 +150,7 @@ export class PayrollPolicyComponent implements OnInit {
     if (p.workingHours > this.shiftMinutes / 60) return 'Working hours exceed the shift duration.';
     if (p.graceMinutes >= this.shiftMinutes) return 'Grace time must be shorter than the shift.';
     if (p.effectiveTo && p.effectiveTo < p.effectiveFrom) return 'End date cannot precede the start date.';
-    if (this.current && p.effectiveFrom && p.effectiveFrom <= (this.current.effectiveTo || this.current.effectiveFrom)) {
+    if (!this.editing && this.current && p.effectiveFrom && p.effectiveFrom <= (this.current.effectiveTo || this.current.effectiveFrom)) {
       return 'Choose a start date after ' + (this.current.effectiveTo || this.current.effectiveFrom) + '.';
     }
     return '';
@@ -144,6 +165,7 @@ export class PayrollPolicyComponent implements OnInit {
     this.saving = true;
     this.service.addPayrollPolicy({
       ...draft,
+      id: this.editing?.id,
       weeklyOff: draft.weeklyOff.join(',') || null,
       effectiveTo: draft.effectiveTo || null
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -153,6 +175,8 @@ export class PayrollPolicyComponent implements OnInit {
           this.saveError = response.responseMessage || 'Unable to save policy.';
           return;
         }
+        this.editing = undefined;
+        this.history = undefined;
         this.search = '';
         this.policyDialog.nativeElement.close();
         this.success = 'Policy saved with start date ' + draft.effectiveFrom + '.';

@@ -1,0 +1,89 @@
+<div class="page-header">
+  <div class="page-title">
+    <h4>Attendance Correction</h4>
+    <h6>Review and correct an employee’s punches for a past workday.</h6>
+  </div>
+  <div class="page-btn">
+    <button class="btn btn-added" type="button" (click)="load()" [disabled]="!employee || !validDay || loading || saving">
+      <i class="feather icon-refresh-cw me-2" aria-hidden="true"></i>Refresh
+    </button>
+  </div>
+</div>
+
+<p class="alert alert-danger" role="alert" *ngIf="usersError">
+  {{ usersError }} <button type="button" class="btn btn-link" (click)="loadEmployees()">Retry</button>
+</p>
+<div class="card payroll-card controls" *ngIf="!usersError">
+  <div>
+    <label for="correctionEmployee">Employee</label>
+    <p-dropdown inputId="correctionEmployee" [options]="employees" optionLabel="label" [filter]="true"
+      filterPlaceholder="Search by name or login ID" appendTo="body" [style]="{width:'100%'}"
+      [placeholder]="loadingUsers ? 'Loading employees…' : 'Select employee'"
+      [disabled]="loadingUsers || saving" [ngModel]="employee" (ngModelChange)="employee = $event; load()">
+    </p-dropdown>
+  </div>
+  <div>
+    <label for="workday">Work date (IST)</label>
+    <input id="workday" type="date" class="form-control" min="1000-01-01" [max]="yesterday" required
+      [disabled]="saving" [ngModel]="day" (ngModelChange)="day = $event; load()">
+  </div>
+</div>
+<p *ngIf="!usersError && !loadingUsers && !employees.length">No active employees found.</p>
+<p role="alert" *ngIf="!validDay">Choose a valid date before today.</p>
+<p role="status" *ngIf="loading">Loading saved attendance…</p>
+<p class="alert alert-danger" role="alert" *ngIf="lookupError">{{ lookupError }}</p>
+<p class="alert alert-success" role="status" *ngIf="notice">{{ notice }}</p>
+
+<div class="correction-grid" *ngIf="ready && employee && validDay">
+  <section class="card payroll-card">
+    <h5>Saved attendance</h5>
+    <p>{{ employee.label }} · {{ day | date:'EEE, dd MMM yyyy' }}</p>
+    <ng-container *ngIf="summary as row; else missing">
+      <span class="payroll-pill" [class.paid]="row.attendanceStatus === 'PRESENT'">
+        {{ row.attendanceStatus.split('_').join(' ') | titlecase }}
+      </span>
+      <dl>
+        <div><dt>First in</dt><dd>{{ (row.firstPunchIn | date:'HH:mm:ss') || '—' }}</dd></div>
+        <div><dt>Last out</dt><dd>{{ (row.lastPunchOut | date:'HH:mm:ss') || '—' }}
+          <small *ngIf="row.lastPunchOut && row.lastPunchOut.slice(0, 10) > day">Next day</small>
+        </dd></div>
+        <div><dt>Worked</dt><dd>{{ (row.workedMinutes - row.workedMinutes % 60) / 60 }}h {{ row.workedMinutes % 60 }}m</dd></div>
+        <div><dt>Late</dt><dd>{{ row.lateMinutes }} min</dd></div>
+        <div><dt>Overtime</dt><dd>{{ row.overtimeMinutes }} min</dd></div>
+      </dl>
+    </ng-container>
+    <ng-template #missing>
+      <p class="hint">No daily summary is saved for this date. Check the attendance logs before entering both punches.</p>
+    </ng-template>
+  </section>
+
+  <section class="card payroll-card">
+    <h5>Correct punches</h5>
+    <p>Use Indian Standard Time. Both times will replace the punches used for this day’s summary.</p>
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <fieldset [disabled]="saving">
+        <div class="times">
+          <label>Punch in
+            <input type="time" step="1" class="form-control" formControlName="punchIn" required>
+          </label>
+          <label>Punch out
+            <input type="time" step="1" class="form-control" formControlName="punchOut" required>
+          </label>
+        </div>
+        <p class="hint" *ngIf="overnight">Punch-out is on the next day. This requires an overnight shift.</p>
+        <p role="alert" *ngIf="form.touched && timeError">{{ timeError }}</p>
+        <label for="reason">Reason for correction</label>
+        <textarea id="reason" class="form-control" rows="3" formControlName="reason" required maxlength="500"
+          placeholder="Explain why the punches need correction"></textarea>
+        <small class="count">{{ form.controls.reason.value.length }}/500</small>
+        <p role="alert" *ngIf="form.controls.reason.touched && form.controls.reason.invalid">Enter a reason of up to 500 characters.</p>
+        <p class="hint">Saving recalculates this day. Approved or paid payroll periods are locked.</p>
+        <p role="alert" *ngIf="saveError">{{ saveError }}</p>
+        <footer>
+          <button type="button" class="btn btn-light" (click)="reset()">Reset</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving">{{ saving ? 'Saving…' : 'Save correction' }}</button>
+        </footer>
+      </fieldset>
+    </form>
+  </section>
+</div>

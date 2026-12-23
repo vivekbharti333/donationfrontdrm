@@ -38,9 +38,9 @@
               </ng-container>
             </ng-container>
             <ng-template #missing><td colspan="5">{{ rates[user.id] === 'error' ? 'Unable to load salary' : rates[user.id] === null ? 'No active salary' : 'Loading…' }}</td></ng-template>
-            <td data-label="Actions"><button class="payroll-action" (click)="open(user)" [attr.aria-label]="'Manage salary for ' + user.name" [title]="rates[user.id] === 'error' ? 'Retry lookup' : rates[user.id] ? 'Edit salary' : 'Add salary'">
+            <td data-label="Actions"><button class="payroll-action" (click)="open(user)" [attr.aria-label]="'Manage salary for ' + user.name" [title]="rates[user.id] === 'error' ? 'Retry lookup' : rates[user.id] ? 'Manage salary' : 'Add salary'">
                 <i class="fas" [ngClass]="rates[user.id] === 'error' ? 'fa-redo' : rates[user.id] ? 'fa-pen' : 'fa-rupee-sign'"></i>
-                <span class="mobile-action">{{ rates[user.id] === 'error' ? 'Retry' : rates[user.id] ? 'Edit salary' : 'Add salary' }}</span>
+                <span class="mobile-action">{{ rates[user.id] === 'error' ? 'Retry' : rates[user.id] ? 'Manage salary' : 'Add salary' }}</span>
               </button></td>
           </tr>
           <tr *ngIf="!rows.length"><td colspan="8">{{ loadingUsers ? 'Loading employees…' : usersError ? 'Employees unavailable' : 'No matching employees' }}</td></tr>
@@ -58,7 +58,7 @@
 <p-dialog [(visible)]="visible" [modal]="true" [draggable]="false" [resizable]="false" [closable]="!saving"
   [closeOnEscape]="!saving" [style]="{width:'680px', maxWidth:'95vw'}" appendTo="body" styleClass="salary-dialog">
   <ng-template pTemplate="header">
-    <h2><i class="fas fa-wallet"></i>{{ current ? 'Edit' : 'Add' }} Salary Details</h2>
+    <h2><i class="fas fa-wallet"></i>{{ editing ? 'Edit' : 'Add' }} Salary Details</h2>
   </ng-template>
   <div class="editor">
     <ng-container *ngIf="!employee; else profile"><label for="employee">Select Employee</label><p-dropdown inputId="employee" [options]="employees" optionLabel="label" [filter]="true"
@@ -75,8 +75,52 @@
     </ng-template>
     <p *ngIf="loading" role="status">Checking current salary…</p>
     <p *ngIf="lookupError" role="alert">{{ lookupError }} <button (click)="getUserSalaryDetails()">Retry</button></p>
-    <form [formGroup]="form" (ngSubmit)="addUserSalaryDetails()">
-      <h3>Salary Details</h3>
+    <section *ngIf="employee && !loading && !lookupError">
+      <div class="payroll-actions">
+        <button [disabled]="saving" (click)="loadAdjustments()">{{ adjustments ? 'Refresh' : 'Manage' }} salary adjustments</button>
+        <button *ngIf="adjustments" [disabled]="saving" (click)="adjustments = undefined; prepareAdjustment()">Back to salary</button>
+      </div>
+      <p *ngIf="adjustmentError" role="alert">{{ adjustmentError }}</p>
+      <ng-container *ngIf="adjustments">
+        <div class="payroll-actions" *ngFor="let row of adjustments">
+          <span>{{ row.salaryMonth }}/{{ row.salaryYear }} · {{ row.adjustmentType }} ₹{{ row.amount | number }} · {{ row.approvalStatus }} {{ row.reason }}</span>
+          <ng-container *ngIf="!row.monthlyPayrollId && row.approvalStatus === 'PENDING'">
+            <button [disabled]="saving" (click)="prepareAdjustment(row)">Edit</button>
+            <button [disabled]="saving" (click)="loadAdjustments({id: row.id, approvalStatus: 'APPROVED'})">Approve</button>
+            <button [disabled]="saving" (click)="loadAdjustments({id: row.id, approvalStatus: 'REJECTED'})">Reject</button>
+          </ng-container>
+          <button *ngIf="!row.monthlyPayrollId && ['APPROVED','PENDING'].includes(row.approvalStatus)" [disabled]="saving"
+            (click)="loadAdjustments({id: row.id, approvalStatus: 'CANCELLED'})">Cancel</button>
+        </div>
+        <form #adjustment="ngForm" (ngSubmit)="adjustment.valid && saveAdjustment()">
+          <fieldset [disabled]="saving">
+            <div class="fields">
+              <label>Month<input type="month" required name="period" [(ngModel)]="adjustmentMonth"></label>
+              <label>Type<select name="type" [(ngModel)]="adjustmentType">
+                <option value="BONUS">Bonus</option><option value="INCENTIVE">Incentive</option><option value="DEDUCTION">Deduction</option>
+              </select></label>
+              <label>Amount (₹)<input type="number" min="0.01" step="0.01" required name="amount" [(ngModel)]="amount"></label>
+              <label>Reason<input maxlength="255" name="reason" [(ngModel)]="reason"></label>
+            </div>
+            <div class="payroll-actions">
+              <button type="submit" [disabled]="!adjustment.valid">{{ adjustmentId ? 'Save changes' : 'Submit adjustment' }}</button>
+              <button type="button" (click)="prepareAdjustment()">Reset</button>
+            </div>
+          </fieldset>
+        </form>
+      </ng-container>
+    </section>
+    <section *ngIf="!adjustments && history.length">
+      <h3>Salary history</h3>
+      <div class="payroll-actions" *ngFor="let row of history">
+        <span>{{ row.effectiveFrom }} – {{ row.effectiveTo || 'Ongoing' }} · ₹{{ row.monthlySalary | number }} · {{ row.status }}</span>
+        <button *ngIf="row.status === 'ACTIVE'" [disabled]="saving" (click)="edit(row)">Edit</button>
+        <button [disabled]="saving" (click)="toggle(row)">{{ row.status === 'ACTIVE' ? 'Deactivate' : 'Activate' }}</button>
+      </div>
+      <div class="payroll-actions" *ngIf="editing"><button [disabled]="saving" (click)="edit()">New period</button></div>
+    </section>
+    <form *ngIf="!adjustments" [formGroup]="form" (ngSubmit)="addUserSalaryDetails()">
+      <h3>{{ editing ? 'Edit period' : 'New salary period' }}</h3>
       <fieldset [disabled]="!employee || loading || saving || !!lookupError">
         <label>Salary Type<span class="locked">Monthly<i class="fas fa-lock"></i></span></label>
         <div class="fields">
@@ -97,7 +141,7 @@
             <small>Leave blank for ongoing salary.</small>
           </label>
         </div>
-        <p class="hint"><i class="fas fa-info-circle"></i>
+        <p class="hint" *ngIf="!editing"><i class="fas fa-info-circle"></i>
           {{ current?.effectiveTo ? 'Choose a new start date after ' + current?.effectiveTo + '.' : 'A new salary will end the previous salary period one day before the start date.' }}
         </p>
         <p role="alert" *ngIf="periodError || saveError">{{ periodError || saveError }}</p>

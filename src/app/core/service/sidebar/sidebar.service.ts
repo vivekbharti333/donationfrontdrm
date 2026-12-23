@@ -1,5 +1,5 @@
 import { parsePermissions, hasMenuPermission } from '../../helpers/dashboard-permissions';
-import { userAttendance } from '../../../core-component/common-management/attendance/attendance-permissions';
+import { userAttendance } from '../../../core-component/payroll-management/attendance/attendance-permissions';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { routes } from '../../core.index';
@@ -144,31 +144,16 @@ export class SidebarService {
             },
           ],
         },
-         {
+        {
           menuValue: 'Payroll Management',
           hasSubRoute: true,
           showSubRoute: false,
           icon: 'briefcase',
           subMenus: [
             {
-              menuValue: 'Salary Details',
-              route: routes.userSalaryDetails,
-              permission: 'user-salary-details',
-            },
-            {
               menuValue: 'Payroll Policy',
               route: routes.payrollPolicy,
               permission: 'payroll-policy',
-            },
-            {
-              menuValue: 'Leave Details',
-              route: routes.userLeaveDetails,
-              permission: 'user-leave-details',
-            },
-            {
-              menuValue: 'Monthly Payroll',
-              route: routes.userMonthlyPayroll,
-              permission: 'user-monthly-payroll',
             },
             {
               menuValue: 'Shift Details',
@@ -179,6 +164,36 @@ export class SidebarService {
               menuValue: 'Shift Assignments',
               route: routes.userShiftMapping,
               permission: 'user-shift-mapping',
+            },
+            {
+              menuValue: 'Salary Details',
+              route: routes.userSalaryDetails,
+              permission: 'user-salary-details',
+            },
+            {
+              menuValue: 'Holiday Details',
+              route: routes.holidayDetails,
+              permission: 'holiday-details',
+            },
+            {
+              menuValue: 'Leave Type Master',
+              route: routes.leaveTypeMaster,
+              permission: 'leave-type-master',
+            },
+            {
+              menuValue: 'User Leave Balance',
+              route: routes.userLeaveBalance,
+              permission: 'user-leave-balance',
+            },
+            {
+              menuValue: 'Leave Details',
+              route: routes.userLeaveDetails,
+              permission: 'user-leave-details',
+            },
+            {
+              menuValue: 'Monthly Payroll',
+              route: routes.userMonthlyPayroll,
+              permission: 'user-monthly-payroll',
             },
           ],
         },
@@ -202,6 +217,16 @@ export class SidebarService {
               menuValue: 'Attendance Logs',
               route: routes.userAttendenceLogs,
               permission: userAttendance.mark.value,
+            },
+            {
+              menuValue: 'Attendance Summary',
+              route: routes.attendanceSummary,
+              permission: userAttendance.summary.value,
+            },
+            {
+              menuValue: 'Attendance Correction',
+              route: routes.attendanceCorrection,
+              permission: userAttendance.correction.value,
             },
             {
               menuValue: 'Attendance Location',

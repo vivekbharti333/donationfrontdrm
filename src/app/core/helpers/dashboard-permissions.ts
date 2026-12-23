@@ -1,5 +1,5 @@
 import { routes } from './routes';
-import { userAttendance } from '../../core-component/common-management/attendance/attendance-permissions';
+import { userAttendance } from '../../core-component/payroll-management/attendance/attendance-permissions';
 
 const dashboardRoutes = new Map<string, string>([
   ['dashboard', routes.salesDashboard],

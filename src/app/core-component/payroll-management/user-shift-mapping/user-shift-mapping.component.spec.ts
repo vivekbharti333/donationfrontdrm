@@ -31,7 +31,6 @@ describe('UserShiftMappingComponent', () => {
     http.expectOne(req => req.url.endsWith('getShiftDetails')).flush({
       responseCode: 200, listPayload: [{ id: 1, shiftName: 'Day' }, { id: 2, shiftName: 'Night' }]
     });
-    component.selectEmployee(component.employees[0]);
   });
 
   afterEach(() => http.verify());
@@ -47,6 +46,18 @@ describe('UserShiftMappingComponent', () => {
     expect(next.request.body.payload).toEqual({ userId: 8, superadminId: '42' });
     next.flush({ responseCode: 204 });
     expect(component.history).toEqual([]);
+  });
+
+  it('excludes the edited mapping from overlap checks', () => {
+    const row = { ...previous, id: 12, userId: 7, status: 'ACTIVE', shiftStartTime: '08:00', shiftEndTime: '17:00' };
+    lookup().flush({ responseCode: 200, listPayload: [row] });
+    component.openNew(row);
+    component.form.patchValue({ effectiveTo: '2027-01-31' });
+    component.addUserShiftMapping();
+    const edit = http.expectOne(req => req.url.endsWith('updateUserShiftMapping'));
+    expect(edit.request.body.payload.id).toBe(12);
+    edit.flush({ responseCode: 200 });
+    lookup().flush({ responseCode: 204 });
   });
 
   it('blocks duplicate shifts and overlapping or reversed dates', () => {

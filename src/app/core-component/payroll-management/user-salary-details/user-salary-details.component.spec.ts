@@ -11,7 +11,7 @@ describe('UserSalaryDetailsComponent', () => {
   let http: HttpTestingController;
   const user = { id: 7, firstName: 'Asha', roleType: 'ADMIN', status: 'ACTIVE', superadminId: '42' };
   const salary = { monthlySalary: 25000, overtimeRate: 100, effectiveFrom: '2026-01-01', effectiveTo: null };
-  const lookup = () => http.expectOne(req => req.url.endsWith('getUserSalaryDetails'));
+  const lookup = () => http.expectOne(req => req.url.endsWith('getUserSalaryHistory'));
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -37,7 +37,7 @@ describe('UserSalaryDetailsComponent', () => {
     expect(component.rates[8]).toBeNull();
     fixture.detectChanges();
     expect(component.visible).toBeFalse();
-    const add = fixture.nativeElement.querySelector(".tools button");
+    const add = fixture.nativeElement.querySelector(".page-btn button");
     expect(add.textContent.trim()).toBe("Add New");
     add.click();
     fixture.detectChanges();
@@ -55,7 +55,7 @@ describe('UserSalaryDetailsComponent', () => {
     expect(first.cancelled).toBeTrue();
     const next = lookup();
     expect(next.request.body.payload).toEqual({ userId: 8, superadminId: '42' });
-    next.flush({ responseCode: 200, payload: salary });
+    next.flush({ responseCode: 200, listPayload: [{ ...salary, status: 'ACTIVE' }] });
     expect(component.form.value.monthlySalary).toBe(25000);
   });
 
@@ -70,12 +70,25 @@ describe('UserSalaryDetailsComponent', () => {
     save.flush({ responseCode: 200 });
     expect(component.visible).toBeFalse();
     http.expectOne(req => req.body.payload.userId === 8).flush({ responseCode: 204 });
-    lookup().flush({ responseCode: 200, payload: salary });
+    http.expectOne(req => req.url.endsWith('getUserSalaryDetails')).flush({ responseCode: 200, payload: salary });
     expect(component.rates[7]).toEqual(salary);
   });
 
+  it('updates the selected salary without creating a new period', () => {
+    const row = { ...salary, id: 14, status: 'ACTIVE' };
+    lookup().flush({ responseCode: 200, listPayload: [row] });
+    component.edit(row);
+    component.form.patchValue({ monthlySalary: 26000 });
+    component.addUserSalaryDetails();
+    const save = http.expectOne(req => req.url.endsWith('updateUserSalaryDetails'));
+    expect(save.request.body.payload.id).toBe(14);
+    expect(save.request.body.payload.monthlySalary).toBe(26000);
+    save.flush({ responseCode: 409, responseMessage: 'Locked' });
+    expect(component.saveError).toBe('Locked');
+  });
+
   it('blocks an overlapping period or invalid amount', () => {
-    lookup().flush({ responseCode: 200, payload: salary });
+    lookup().flush({ responseCode: 200, listPayload: [{ ...salary, status: 'ACTIVE' }] });
     component.form.patchValue({ effectiveFrom: salary.effectiveFrom });
     component.addUserSalaryDetails();
     expect(component.periodError).toBeTruthy();

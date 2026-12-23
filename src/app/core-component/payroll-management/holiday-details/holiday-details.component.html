@@ -1,0 +1,109 @@
+<div class="page-header">
+  <div class="page-title">
+    <h4>Holiday Details</h4>
+    <h6>Manage paid and unpaid holidays for your organization.</h6>
+  </div>
+  <div class="page-btn">
+    <button type="button" class="btn btn-added" [disabled]="loading || saving || !!loadError || !!filterError" (click)="open()">
+      <i class="feather icon-plus-circle me-2" aria-hidden="true"></i>Add Holiday
+    </button>
+  </div>
+</div>
+<p class="alert alert-success" role="status" *ngIf="notice">{{ notice }} Recalculate any affected payroll drafts.</p>
+<div class="card table-list-card payroll-card">
+  <div class="card-body payroll-body">
+    <div class="payroll-toolbar" *ngIf="filtered as rows">
+      <div class="payroll-search">
+        <i class="feather icon-search" aria-hidden="true"></i>
+        <input type="search" aria-label="Search holidays" placeholder="Search by name or date" [(ngModel)]="search">
+      </div>
+      <span class="payroll-count"><strong>{{ rows.length }}</strong> Holidays</span>
+    </div>
+    <fieldset class="filters" [disabled]="saving">
+      <label>Filter by
+        <select class="form-select" [ngModel]="range" (ngModelChange)="range = $event; load()">
+          <option [ngValue]="false">Year and month</option>
+          <option [ngValue]="true">Date range</option>
+        </select>
+      </label>
+      <ng-container *ngIf="!range; else dates">
+        <label>Year
+          <input class="form-control" type="number" min="1000" max="9999" required [ngModel]="year" (ngModelChange)="year = $event; load()">
+        </label>
+        <label>Month
+          <select class="form-select" [ngModel]="month" (ngModelChange)="month = $event; load()">
+            <option [ngValue]="0">All months</option>
+            <option *ngFor="let name of months; let i = index" [ngValue]="i + 1">{{ name }}</option>
+          </select>
+        </label>
+      </ng-container>
+      <ng-template #dates>
+        <label>From
+          <input class="form-control" type="date" min="1000-01-01" max="9999-12-31" [ngModel]="fromDate" (ngModelChange)="fromDate = $event; load()">
+        </label>
+        <label>To
+          <input class="form-control" type="date" [min]="fromDate || '1000-01-01'" max="9999-12-31" [ngModel]="toDate" (ngModelChange)="toDate = $event; load()">
+        </label>
+      </ng-template>
+      <button type="button" class="btn btn-light" [disabled]="loading || !!filterError" (click)="load()">
+        <i class="feather icon-refresh-cw me-1" aria-hidden="true"></i>Refresh
+      </button>
+    </fieldset>
+    <p class="message" role="alert" *ngIf="loadError || filterError">{{ loadError || filterError }}</p>
+    <p class="message" role="status" *ngIf="loading">Loading holidays…</p>
+    <div class="table-responsive payroll-table" *ngIf="!loading && !loadError && !filterError">
+      <table class="table datanew" aria-label="Organization holidays">
+        <thead><tr>
+          <th scope="col">Holiday</th><th scope="col">Date</th><th scope="col">Day</th>
+          <th scope="col">Payment</th><th scope="col">Actions</th>
+        </tr></thead>
+        <tbody *ngIf="filtered as rows">
+          <tr *ngFor="let row of rows">
+            <th scope="row" data-label="Holiday">{{ row.holidayName }}</th>
+            <td data-label="Date">{{ row.holidayDate | date:'dd MMM yyyy' }}</td>
+            <td data-label="Day">{{ row.holidayDate | date:'EEEE' }}</td>
+            <td data-label="Payment"><span class="payroll-pill" [class.paid]="row.isPaid">{{ row.isPaid ? 'Paid' : 'Unpaid' }}</span></td>
+            <td data-label="Actions">
+              <div class="payroll-actions">
+                <button type="button" [disabled]="saving" (click)="open(row)">Edit</button>
+                <button type="button" class="text-danger" [disabled]="saving" (click)="remove(row)">Delete</button>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="!rows.length"><td colspan="5" class="text-center">
+            {{ search.trim() ? 'No matching holidays.' : 'No holidays for this period.' }}
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<dialog #editor aria-labelledby="holidayTitle" (cancel)="saving && $event.preventDefault()">
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <fieldset [disabled]="saving">
+      <h2 id="holidayTitle">{{ editing ? 'Edit holiday' : 'Add holiday' }}</h2>
+      <label>Holiday name
+        <input class="form-control" type="text" formControlName="holidayName" required maxlength="120" placeholder="e.g. Republic Day">
+      </label>
+      <p role="alert" *ngIf="form.controls.holidayName.touched && form.controls.holidayName.invalid">Enter a holiday name of up to 120 characters.</p>
+      <div class="row">
+        <label class="col-sm-7">Holiday date
+          <input class="form-control" type="date" formControlName="holidayDate" required min="1000-01-01" max="9999-12-31">
+        </label>
+        <label class="col-sm-5">Payment
+          <select class="form-select" formControlName="isPaid">
+            <option [ngValue]="true">Paid</option>
+            <option [ngValue]="false">Unpaid</option>
+          </select>
+        </label>
+      </div>
+      <p role="alert" *ngIf="form.controls.holidayDate.touched && form.controls.holidayDate.invalid">Choose a valid holiday date.</p>
+      <p role="alert" *ngIf="saveError">{{ saveError }}</p>
+      <footer>
+        <button type="button" class="btn btn-light" (click)="editor.close()">Cancel</button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving">{{ saving ? 'Saving…' : editing ? 'Save changes' : 'Add holiday' }}</button>
+      </footer>
+    </fieldset>
+  </form>
+</dialog>

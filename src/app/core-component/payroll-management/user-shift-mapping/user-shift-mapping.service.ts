@@ -34,8 +34,8 @@ export class UserShiftMappingService {
     return this.http.post<MappingResponse>(Constant.Site_Url + 'getUserShiftMapping', { payload });
   }
 
-  addUserShiftMapping(userId: number, assignment: ShiftAssignment) {
-    const payload = { ...assignment, userId, superadminId: this.cookies.get('superadminId') };
-    return this.http.post<MappingResponse>(Constant.Site_Url + 'addUserShiftMapping', { payload });
+  addUserShiftMapping(userId: number, assignment: ShiftAssignment, id?: number) {
+    const payload = { ...assignment, ...(id ? { id } : {}), userId, superadminId: this.cookies.get('superadminId') };
+    return this.http.post<MappingResponse>(Constant.Site_Url + (id ? 'updateUserShiftMapping' : 'addUserShiftMapping'), { payload });
   }
 }

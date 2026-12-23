@@ -1,0 +1,34 @@
+.payroll-card { padding: 20px 22px; }
+.controls, .correction-grid, .times { display: grid; gap: 16px; }
+.controls { grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr); }
+.correction-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  margin-right: 10px;
+  align-items: start;
+  .card { margin-right: 0; }
+}
+.controls > *, fieldset, label { min-width: 0; }
+.times { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+.times input { margin-top: 6px; }
+label { display: block; font-weight: 500; margin-bottom: 6px; }
+.form-control { min-height: 42px; }
+h5 { color: #223248; font-weight: 600; margin-bottom: 10px; }
+p { color: #526079; overflow-wrap: anywhere; }
+.payroll-pill { align-self: start; }
+dl { margin: 14px 0 0; }
+dl div { display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid #edf0f4; }
+dt { font-weight: 400; color: #526079; }
+dd { margin: 0; font-weight: 600; color: #223248; }
+small { display: block; text-align: right; color: #526079; }
+.count { margin: 4px 0 12px; }
+.hint { background: #fff7ed; color: #92400e; padding: 12px; border-radius: 8px; font-size: 13px; }
+[role=alert] { color: #b42318; }
+footer { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+@media (max-width: 850px) {
+  .controls, .correction-grid { grid-template-columns: minmax(0, 1fr); }
+  .payroll-card { padding: 16px; }
+}
+@media (max-width: 460px) {
+  .times { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  footer button { flex-grow: 1; }
+}

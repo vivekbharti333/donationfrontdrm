@@ -28,13 +28,18 @@ interface ShiftResponse {
 export class ShiftDetailsService {
   constructor(private http: HttpClient, private cookies: CookieService) { }
 
-  getShiftDetails(id?: number) {
-    const payload = { superadminId: this.cookies.get('superadminId'), id };
+  getShiftDetails(id?: number, status = 'ACTIVE') {
+    const payload = { superadminId: this.cookies.get('superadminId'), id, status };
     return this.http.post<ShiftResponse>(Constant.Site_Url + 'getShiftDetails', { payload });
   }
 
-  addShiftDetails(details: ShiftDetails) {
-    const payload = { ...details, superadminId: this.cookies.get('superadminId') };
-    return this.http.post<ShiftResponse>(Constant.Site_Url + 'addShiftDetails', { payload });
+  updateShiftStatus(id: number, status: string) {
+    const payload = { id, status, superadminId: this.cookies.get('superadminId') };
+    return this.http.post<ShiftResponse>(Constant.Site_Url + 'updateShiftStatus', { payload });
+  }
+
+  addShiftDetails(details: ShiftDetails, id?: number) {
+    const payload = { ...details, ...(id ? { id } : {}), superadminId: this.cookies.get('superadminId') };
+    return this.http.post<ShiftResponse>(Constant.Site_Url + (id ? 'updateShiftDetails' : 'addShiftDetails'), { payload });
   }
 }
