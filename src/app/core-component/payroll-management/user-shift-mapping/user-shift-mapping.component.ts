@@ -15,12 +15,16 @@ interface Employee {
   firstName: string;
   lastName: string;
   loginId: string;
+  userCode?: string;
+  mobileNo?: string;
   roleType: string;
   superadminId: string;
   status: string;
 }
 
-type EmployeeOption = Pick<Employee, 'id' | 'roleType' | 'loginId'> & { name: string; label: string };
+type EmployeeOption = Pick<Employee, 'id' | 'roleType' | 'loginId' | 'userCode' | 'mobileNo'> & {
+  name: string; label: string; historyError: string; active: boolean;
+};
 
 @Component({
   selector: 'app-user-shift-mapping',
@@ -35,8 +39,10 @@ export class UserShiftMappingComponent implements OnInit {
   editing?: ShiftMapping;
 
   openNew(row?: ShiftMapping): void {
+    if (this.saving || this.loadingUsers || !this.employee || (row && !this.canAssign)) return;
     this.editing = row;
     this.resetDraft();
+    this.loadShifts();
     this.editor.nativeElement.showModal();
   }
 
@@ -44,7 +50,26 @@ export class UserShiftMappingComponent implements OnInit {
   private lookup?: Subscription;
   employees: EmployeeOption[] = [];
   employee: EmployeeOption | null = null;
+
+  get canAssign(): boolean {
+    return !!this.employee?.active && !this.employee.historyError;
+  }
+
+  get assignmentNotice(): string {
+    if (!this.employee) return '';
+    return this.employee.historyError || (this.employee.active ? '' :
+      'This user is inactive. You can view past shifts, but only active users can receive a shift.');
+  }
+
   history: ShiftMapping[] = [];
+  private readonly indiaDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' });
+  private today = this.indiaDate.format(new Date());
+
+  assignmentPeriod(item: ShiftMapping): string {
+    if (item.effectiveFrom > this.today) return 'Upcoming';
+    if (item.effectiveTo && item.effectiveTo < this.today) return 'Expired';
+    return 'Current';
+  }
   loadingUsers = false;
   loading = false;
   saving = false;
@@ -78,24 +103,34 @@ export class UserShiftMappingComponent implements OnInit {
       this.usersError = 'Sign in as a payroll administrator to assign shifts.';
       return;
     }
-    this.loadShifts();
     this.loadingUsers = true;
     this.usersError = '';
     this.users.getUserListToGetDataForCall().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         this.loadingUsers = false;
-        if (+response.responseCode === 204) return;
+        if (+response.responseCode === 204) {
+          this.employees = [];
+          this.selectEmployee(null);
+          return;
+        }
         if (+response.responseCode !== 200 || !Array.isArray(response.listPayload)) {
           this.usersError = response.responseMessage || 'Unable to load employees.';
           return;
         }
-        this.employees = response.listPayload
-          .filter((user: Employee) => user.status === 'ACTIVE' && String(user.superadminId) === owner && user.id > 0)
-          .map((user: Employee) => {
-            const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.loginId;
-            return { id: user.id, loginId: user.loginId, roleType: user.roleType, name, label: name + ' - ' + user.loginId };
-          });
-        this.selectEmployee(this.employees[0] || null);
+        this.employees = response.listPayload.map((user: Employee) => {
+          const id = Number(user.id);
+          const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
+          const display = [name, user.loginId].filter(Boolean).join(' - ') || 'User #' + user.id;
+          const active = String(user.status).trim().toUpperCase() === 'ACTIVE';
+          const historyError = !Number.isSafeInteger(id) || id <= 0 ? 'This user has no valid employee ID.'
+            : !user.superadminId ? 'This user has no organization assigned.'
+            : String(user.superadminId).trim() !== owner.trim() ? 'This user belongs to another organization.' : '';
+          return { id, name, loginId: user.loginId, roleType: user.roleType, active,
+            userCode: user.userCode, mobileNo: user.mobileNo,
+            historyError, label: active ? display : display + ' (Inactive)' };
+        });
+        const first = this.employees.find(user => !user.historyError && user.active);
+        this.selectEmployee(first ?? this.employees.find(user => !user.historyError) ?? this.employees[0] ?? null);
       },
       error: () => {
         this.loadingUsers = false;
@@ -105,15 +140,18 @@ export class UserShiftMappingComponent implements OnInit {
   }
 
   loadShifts(): void {
+    if (this.loadingShifts || this.saving) return;
+    this.shifts = [];
     this.loadingShifts = true;
     this.shiftError = '';
-    this.shiftService.getShiftDetails().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.shiftService.getShiftDetails(undefined, 'ACTIVE').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         this.loadingShifts = false;
         if (+response.responseCode === 204) {
           this.shifts = [];
         } else if (+response.responseCode === 200 && Array.isArray(response.listPayload)) {
-          this.shifts = response.listPayload;
+          this.shifts = response.listPayload.map(shift => ({ ...shift, id: Number(shift.id) }));
+          if (!this.selectedShift) this.form.controls.shiftId.setValue(0);
         } else {
           this.shiftError = response.responseMessage || 'Unable to load shifts.';
         }
@@ -127,14 +165,17 @@ export class UserShiftMappingComponent implements OnInit {
 
   selectEmployee(employee: EmployeeOption | null): void {
     if (this.saving) return;
+    const shiftId = this.editor?.nativeElement.open && !this.editing ? this.form.controls.shiftId.value : 0;
+    this.editing = undefined;
     this.employee = employee;
     this.resetDraft();
+    if (shiftId) this.form.controls.shiftId.setValue(shiftId);
     this.getUserShiftMapping();
   }
 
   resetDraft(): void {
     this.form.reset();
-    if (this.editing) this.form.patchValue({ ...this.editing, effectiveTo: this.editing.effectiveTo || '' });
+    if (this.editing) this.form.patchValue({ ...this.editing, shiftId: Number(this.editing.shiftId), effectiveTo: this.editing.effectiveTo || '' });
     this.success = this.saveError = '';
   }
 
@@ -169,7 +210,7 @@ export class UserShiftMappingComponent implements OnInit {
     this.history = [];
     this.lookupError = '';
     this.loading = false;
-    if (!this.employee) return;
+    if (!this.employee || this.employee.historyError) return;
     this.loading = true;
     this.lookup = this.mappings.getUserShiftMapping(this.employee.id)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -177,6 +218,7 @@ export class UserShiftMappingComponent implements OnInit {
           this.loading = false;
           if (+response.responseCode === 204) return;
           if (+response.responseCode === 200 && Array.isArray(response.listPayload)) {
+            this.today = this.indiaDate.format(new Date());
             this.history = response.listPayload;
           } else {
             this.lookupError = response.responseMessage || 'Unable to load shift assignments.';
@@ -190,7 +232,8 @@ export class UserShiftMappingComponent implements OnInit {
   }
 
   addUserShiftMapping(): void {
-    if (!this.employee || this.loading || this.saving || this.lookupError || this.loadingShifts || this.shiftError) return;
+    if (!this.employee || !this.canAssign || this.loading || this.saving ||
+        this.lookupError || this.loadingShifts || this.shiftError) return;
     this.success = this.saveError = '';
     this.form.markAllAsTouched();
     if (this.form.invalid || !this.selectedShift || this.periodError) return;

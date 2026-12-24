@@ -5,6 +5,7 @@ import { Constant } from 'src/app/core/constant/constants';
 
 export interface PayrollPolicy {
   id?: number;
+  status?: string;
   calculationType: string;
   shiftStartTime: string;
   shiftEndTime: string;

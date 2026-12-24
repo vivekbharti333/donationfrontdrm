@@ -14,19 +14,22 @@
 <p *ngIf="usersError" role="alert">{{ usersError }} <button (click)="loadEmployees()">Retry</button></p>
 <div class="card table-list-card payroll-card">
   <div class="card-body payroll-body">
-    <div class="payroll-toolbar">
-      <p-dropdown [options]="employees" optionLabel="label" [filter]="true" filterBy="label"
+    <div class="payroll-toolbar leave-toolbar">
+      <div>
+      <label for="leaveEmployee"><i class="feather icon-user" aria-hidden="true"></i>Employee</label>
+      <p-dropdown inputId="leaveEmployee" [options]="employees" optionLabel="label" [filter]="true" filterBy="label" [resetFilterOnHide]="true"
         ariaLabel="Employee" [panelStyle]="{maxWidth: '92vw'}" filterPlaceholder="Search by name or ID" appendTo="body"
         [placeholder]="loadingUsers ? 'Loading employees...' : 'Select employee'"
-        [style]="{width:'100%'}" [disabled]="loadingUsers || saving || !!usersError"
+        [style]="{width:'100%',height:'100%',alignItems:'center',background:'transparent',border:'none',boxShadow:'none'}" [disabled]="loadingUsers || saving || !!usersError"
         [ngModel]="employee" (ngModelChange)="selectEmployee($event)"></p-dropdown>
-      <span class="payroll-count"><strong>{{ history.length }}</strong> Leave records</span>
+      </div>
+      <span class="payroll-count" role="status"><strong>{{ history.length }}</strong> {{ history.length === 1 ? 'Leave record' : 'Leave records' }}</span>
     </div>
     <form [formGroup]="filters" (ngSubmit)="getUserLeaveDetails()">
       <fieldset class="filters" [disabled]="!employee || saving">
         <label>From<input type="date" formControlName="fromDate"></label>
-        <label>To<input type="date" formControlName="toDate"></label>
-        <label>Status
+        <label>To<input type="date" formControlName="toDate" [min]="filters.controls.fromDate.value"></label>
+        <label class="status-filter">Status
           <select formControlName="approvalStatus">
             <option value="">All statuses</option>
             <option value="PENDING">Pending</option>
@@ -35,8 +38,8 @@
             <option value="CANCELLED">Cancelled</option>
           </select>
         </label>
-        <button class="apply" type="submit">Apply</button>
-        <button type="button" (click)="filters.reset(); getUserLeaveDetails()">Clear</button>
+        <button class="apply" type="submit"><i class="feather icon-filter" aria-hidden="true"></i>Apply</button>
+        <button type="button" (click)="filters.reset(); getUserLeaveDetails()"><i class="feather icon-rotate-ccw" aria-hidden="true"></i>Clear</button>
       </fieldset>
     </form>
     <p *ngIf="loading" role="status">Loading leave history…</p>
@@ -51,26 +54,26 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let item of history">
-            <td data-label="Leave type">{{ item.leaveType || 'Unlinked' }}</td>
+          <tr class="leave-row" *ngFor="let item of history">
+            <td class="leave-type" data-label="Leave type"><strong>{{ item.leaveType || 'Unlinked' }}</strong></td>
             <td data-label="From">{{ item.fromDate | date:'dd MMM yyyy' }}</td>
             <td data-label="To">{{ item.toDate | date:'dd MMM yyyy' }}</td>
             <td data-label="Days">{{ item.totalDays }}</td>
-            <td data-label="Payment">{{ item.isPaid ? 'Paid' : 'Unpaid' }}</td>
+            <td data-label="Payment"><span class="payroll-pill" [class.paid]="item.isPaid">{{ item.isPaid ? 'Paid' : 'Unpaid' }}</span></td>
             <td class="reason" data-label="Reason">{{ item.reason || '—' }}</td>
-            <td data-label="Status">
+            <td class="leave-status" data-label="Status">
               <span class="status" [class.approved]="item.approvalStatus === 'APPROVED'"
                 [class.cancelled]="item.approvalStatus === 'CANCELLED'"
                 [class.rejected]="item.approvalStatus === 'REJECTED'">{{ item.approvalStatus | titlecase }}</span>
               <small *ngIf="item.approvedBy">Approved by {{ item.approvedBy }}</small>
             </td>
-            <td data-label="Actions"><div class="payroll-actions">
+            <td class="leave-actions" data-label="Actions"><div class="payroll-actions" *ngIf="['PENDING','APPROVED'].includes(item.approvalStatus)">
               <ng-container *ngIf="item.approvalStatus === 'PENDING'">
-                <button [disabled]="saving" (click)="openNew(item)">Edit</button>
-                <button [disabled]="saving" (click)="changeStatus(item, 'APPROVED')">Approve</button>
-                <button [disabled]="saving" (click)="changeStatus(item, 'REJECTED')">Reject</button>
+                <button class="edit-leave" [disabled]="saving" (click)="openNew(item)"><i class="feather icon-edit" aria-hidden="true"></i>Edit</button>
+                <button class="approve-leave" [disabled]="saving" (click)="changeStatus(item, 'APPROVED')"><i class="feather icon-check-circle" aria-hidden="true"></i>Approve</button>
+                <button class="reject-leave" [disabled]="saving" (click)="changeStatus(item, 'REJECTED')"><i class="feather icon-x-circle" aria-hidden="true"></i>Reject</button>
               </ng-container>
-              <button *ngIf="['PENDING','APPROVED'].includes(item.approvalStatus)" [disabled]="saving" (click)="changeStatus(item, 'CANCELLED')">Cancel</button>
+              <button class="cancel-leave" [disabled]="saving" (click)="changeStatus(item, 'CANCELLED')"><i class="feather icon-slash" aria-hidden="true"></i>Cancel</button>
             </div></td>
           </tr>
           <tr *ngIf="!loading && !loadingUsers && !lookupError && !usersError && !history.length">
@@ -86,7 +89,7 @@
 <dialog #editor aria-labelledby="editorTitle" (cancel)="saving && $event.preventDefault()">
   <section>
     <div class="editor-heading">
-      <h2 id="editorTitle">{{ editing ? 'Edit' : 'Add' }} Leave Details</h2>
+      <h2 id="editorTitle"><i class="feather icon-calendar" aria-hidden="true"></i>{{ editing ? 'Edit' : 'Add' }} Leave Details</h2>
       <button type="button" aria-label="Close" [disabled]="saving" (click)="editor.close()">&times;</button>
     </div>
 

@@ -17,18 +17,20 @@
 
 <div class="card table-list-card payroll-card" *ngIf="!usersError">
   <div class="card-body payroll-body">
-    <div class="payroll-toolbar">
+    <div class="payroll-toolbar balance-toolbar">
       <div>
-        <label for="balanceEmployee">Employee</label>
+        <label for="balanceEmployee"><i class="feather icon-user" aria-hidden="true"></i>Employee</label>
         <p-dropdown inputId="balanceEmployee" [options]="employees" optionLabel="label" [filter]="true"
-          filterPlaceholder="Search by name or login ID" appendTo="body" [style]="{width:'100%'}"
+          filterPlaceholder="Search by name or login ID" appendTo="body"
+          [style]="{width:'100%', height:'100%', alignItems:'center', border:'none', background:'transparent', boxShadow:'none'}"
+          [resetFilterOnHide]="true" [panelStyle]="{minWidth:'min(300px, 90vw)', maxWidth:'92vw'}"
           [placeholder]="loadingUsers ? 'Loading employees…' : 'Select employee'"
           [disabled]="loadingUsers || saving" [ngModel]="employee" (ngModelChange)="employee = $event; load()">
         </p-dropdown>
       </div>
       <div>
-        <label for="balanceYear">Leave year</label>
-        <input id="balanceYear" type="number" class="form-control" required min="1000" max="9999" step="1"
+        <label for="balanceYear"><i class="feather icon-calendar" aria-hidden="true"></i>Year</label>
+        <input id="balanceYear" type="number" inputmode="numeric" class="form-control" required min="1000" max="9999" step="1"
           [disabled]="saving" [ngModel]="year" (ngModelChange)="year = $event; load()">
       </div>
     </div>
@@ -45,20 +47,30 @@
             <th scope="col">Used</th><th scope="col">Remaining</th><th scope="col">Actions</th>
           </tr></thead>
           <tbody>
-            <tr *ngFor="let row of rows">
-              <th scope="row" data-label="Leave type">{{ row.type.leaveName }} ({{ row.type.leaveType }})</th>
+            <tr class="balance-row" *ngFor="let row of rows">
+              <th class="balance-heading" scope="row" data-label="Leave type">
+                <strong>{{ row.type.leaveName }}</strong>
+                <span class="leave-code">{{ row.type.leaveType }}</span>
+              </th>
               <td data-label="Annual quota">{{ row.type.annualQuota | number:'1.0-2' }}</td>
               <ng-container *ngIf="row.balance as b; else unallocated">
                 <td data-label="Allocated">{{ b.allocatedDays | number:'1.0-2' }}</td>
                 <td data-label="Used">{{ b.usedDays | number:'1.0-2' }}</td>
-                <td data-label="Remaining"><strong>{{ (b.remainingDays ?? (b.allocatedDays - b.usedDays)) | number:'1.0-2' }}</strong></td>
+                <td class="remaining" data-label="Remaining" [class.exhausted]="(b.remainingDays ?? (b.allocatedDays - b.usedDays)) <= 0">
+                  <strong>{{ (b.remainingDays ?? (b.allocatedDays - b.usedDays)) | number:'1.0-2' }}</strong>
+                </td>
               </ng-container>
               <ng-template #unallocated>
                 <td data-label="Allocated">Not allocated</td><td data-label="Used">—</td><td data-label="Remaining">—</td>
               </ng-template>
-              <td data-label="Actions">
+              <td class="balance-actions" data-label="Actions">
                 <div class="payroll-actions" *ngIf="row.type.active && row.type.isPaid; else locked">
-                  <button type="button" [disabled]="saving" (click)="open(row)">{{ row.balance ? 'Edit' : 'Allocate' }}</button>
+                  <button type="button" class="payroll-action" [disabled]="saving" (click)="open(row)"
+                    [attr.aria-label]="(row.balance ? 'Edit allocation for ' : 'Allocate ') + row.type.leaveName"
+                    [title]="row.balance ? 'Edit allocation' : 'Allocate leave'">
+                    <i class="feather" [class.icon-edit]="!!row.balance" [class.icon-plus-circle]="!row.balance" aria-hidden="true"></i>
+                    <span class="mobile-action">{{ row.balance ? 'Edit allocation' : 'Allocate leave' }}</span>
+                  </button>
                 </div>
                 <ng-template #locked>{{ row.type.active ? 'Unpaid' : 'Inactive' }} · Read only</ng-template>
               </td>
@@ -73,7 +85,12 @@
 <dialog #editor aria-labelledby="allocationTitle" (cancel)="saving && $event.preventDefault()">
   <form *ngIf="selected as row" (ngSubmit)="save()">
     <fieldset [disabled]="saving">
-      <h2 id="allocationTitle">{{ row.balance ? 'Edit allocation' : 'Allocate leave' }}</h2>
+      <div class="editor-heading">
+        <h2 id="allocationTitle">{{ row.balance ? 'Edit allocation' : 'Allocate leave' }}</h2>
+        <button type="button" class="btn btn-light" aria-label="Close" (click)="editor.close()">
+          <i class="feather icon-x" aria-hidden="true"></i>
+        </button>
+      </div>
       <p>{{ employee?.label }} · {{ year }}</p>
       <div class="summary">
         <strong>{{ row.type.leaveName }}</strong>
@@ -89,7 +106,7 @@
       </ng-container>
       <ng-container *ngIf="!automatic">
         <label for="allocationDays">Total allocated days</label>
-        <input id="allocationDays" type="number" class="form-control" name="days" required
+        <input id="allocationDays" type="number" inputmode="decimal" class="form-control" name="days" required
           [min]="row.balance?.usedDays ?? 0" max="99999.99" step="0.01" [(ngModel)]="days" (ngModelChange)="saveError = ''">
         <small>Enter the full yearly total, including any carry-forward.</small>
         <p *ngIf="days !== null && !amountError">Remaining after save · {{ (days - (row.balance?.usedDays ?? 0)) | number:'1.0-2' }} days</p>

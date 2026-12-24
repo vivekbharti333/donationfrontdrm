@@ -23,13 +23,13 @@
         <i class="feather icon-search" aria-hidden="true"></i>
         <input type="search" aria-label="Search leave types" placeholder="Search by code or name" [(ngModel)]="search">
       </div>
-      <span class="payroll-count"><strong>{{ rows.length }}</strong> Leave types</span>
+      <span class="payroll-count" role="status"><strong>{{ rows.length }}</strong> {{ rows.length === 1 ? 'Leave type' : 'Leave types' }}</span>
     </div>
-    <div class="payroll-actions filters">
+    <div class="payroll-actions filters" role="group" aria-label="Filter leave types by status">
       <button type="button" *ngFor="let option of ['All', 'Active', 'Inactive']"
         [attr.aria-pressed]="status === option" (click)="status = option">{{ option }}</button>
-      <button type="button" class="ms-auto" [disabled]="loading || saving"
-        (click)="notice = saveError = ''; load()">Refresh</button>
+      <button type="button" class="ms-auto" [disabled]="loading || saving" title="Refresh leave types" aria-label="Refresh leave types"
+        (click)="notice = saveError = ''; load()"><i class="feather icon-refresh-cw" aria-hidden="true"></i><span class="ms-2 d-none d-md-inline">Refresh</span></button>
     </div>
     <div class="table-responsive payroll-table">
       <table class="table datanew" aria-label="Leave types">
@@ -41,17 +41,25 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let row of rows">
-            <th scope="row" data-label="Code">{{ row.leaveType }}</th>
-            <td data-label="Leave name">{{ row.leaveName }}</td>
-            <td data-label="Payment">{{ row.isPaid ? 'Paid' : 'Unpaid' }}</td>
+          <tr class="leave-row" *ngFor="let row of rows">
+            <th class="leave-code" scope="row" data-label="Code">{{ row.leaveType }}</th>
+            <td class="leave-name" data-label="Leave name">{{ row.leaveName }}</td>
+            <td class="payment" data-label="Payment"><span class="payroll-pill" [class.paid]="row.isPaid">{{ row.isPaid ? 'Paid' : 'Unpaid' }}</span></td>
             <td data-label="Annual quota">{{ row.annualQuota | number:'1.0-2' }} days</td>
             <td data-label="Carry forward">{{ row.carryForwardAllowed ? 'Yes' : 'No' }}</td>
-            <td data-label="Status"><span class="payroll-pill" [class.paid]="row.active">{{ row.active ? 'Active' : 'Inactive' }}</span></td>
-            <td data-label="Actions">
+            <td class="leave-status" data-label="Status"><span class="payroll-pill" [class.paid]="row.active">{{ row.active ? 'Active' : 'Inactive' }}</span></td>
+            <td class="leave-actions" data-label="Actions">
               <div class="payroll-actions">
-                <button type="button" [disabled]="saving" (click)="open(row)">Edit</button>
-                <button type="button" [disabled]="saving" (click)="toggle(row)">{{ row.active ? 'Deactivate' : 'Activate' }}</button>
+                <button type="button" class="payroll-action" title="Edit leave type" [attr.aria-label]="'Edit ' + row.leaveName"
+                  [disabled]="loading || saving" (click)="open(row)">
+                  <i class="feather icon-edit feather-edit" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="payroll-action" [class.deactivate]="row.active" [class.restore]="!row.active"
+                  [title]="row.active ? 'Deactivate leave type' : 'Reactivate leave type'"
+                  [attr.aria-label]="(row.active ? 'Deactivate ' : 'Reactivate ') + row.leaveName"
+                  [disabled]="loading || saving" (click)="toggle(row)">
+                  <i class="feather" [class.icon-trash-2]="row.active" [class.icon-rotate-ccw]="!row.active" aria-hidden="true"></i>
+                </button>
               </div>
             </td>
           </tr>
@@ -68,7 +76,12 @@
 <dialog #editor aria-labelledby="leaveTitle" (cancel)="saving && $event.preventDefault()" (close)="saveError = ''">
   <form [formGroup]="form" (ngSubmit)="save()">
     <fieldset [disabled]="saving">
-      <h2 id="leaveTitle">{{ editing ? 'Edit leave type' : 'Add leave type' }}</h2>
+      <div class="editor-heading">
+        <h2 id="leaveTitle">{{ editing ? 'Edit leave type' : 'Add leave type' }}</h2>
+        <button type="button" class="btn btn-light" aria-label="Close" (click)="editor.close()">
+          <i class="feather icon-x" aria-hidden="true"></i>
+        </button>
+      </div>
       <label>Leave code
         <input class="form-control" formControlName="leaveType" required maxlength="30" [readOnly]="!!editing" placeholder="e.g. CL">
       </label>
@@ -86,7 +99,7 @@
           </select>
         </label>
         <label class="col-sm-6">Annual quota (days)
-          <input class="form-control" type="number" formControlName="annualQuota" required min="0" max="99999.99" step="0.01">
+          <input class="form-control" type="number" inputmode="decimal" formControlName="annualQuota" required min="0" max="99999.99" step="0.01">
         </label>
       </div>
       <p role="alert" *ngIf="form.controls.annualQuota.touched && form.controls.annualQuota.invalid">

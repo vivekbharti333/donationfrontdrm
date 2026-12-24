@@ -1,10 +1,10 @@
 .payroll-card { padding-bottom: 20px; }
-.filters {
+.payroll-card .filters {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   align-items: end;
-  padding: 10px 22px;
+  padding: 0;
   label { flex: 1 1 140px; max-width: 220px; }
 }
 label { display: block; font-weight: 500; margin: 0; }
@@ -12,6 +12,20 @@ label { display: block; font-weight: 500; margin: 0; }
 .message { margin: 12px 22px; }
 [role=alert] { color: #b42318; }
 .payroll-table th[scope=row] { white-space: normal; overflow-wrap: anywhere; }
+.holiday-actions .payroll-actions { margin: 0; flex-wrap: nowrap; }
+.holiday-actions .payroll-action {
+  display: inline-grid;
+  place-items: center;
+  font-size: 17px;
+  &:hover:enabled { border-color: #93c5fd; }
+  &.delete-holiday {
+    color: #dc2626;
+    &:hover:enabled { background: #fef2f2; border-color: #fca5a5; }
+  }
+}
+.holiday-payment .payroll-pill:not(.paid) { color: #92400e; background: #fff7ed; }
+.editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.editor-heading h2 { margin: 0; }
 dialog {
   width: min(490px, 94vw);
   max-height: 90vh;
@@ -27,7 +41,65 @@ dialog {
   p { margin: 6px 0 0; }
   footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 24px; }
 }
-@media (max-width: 575px) {
-  .filters { padding: 8px 14px; }
-  .filters label { max-width: none; min-width: 0; }
+@media (max-width: 767px) {
+  .card.payroll-card {
+    width: auto;
+    margin-inline: -8px;
+    background: #f5f7fa;
+    box-shadow: none;
+    padding: 0;
+  }
+  .payroll-body .payroll-toolbar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .payroll-body .payroll-count { padding-inline: 9px; }
+  .payroll-card .payroll-body .filters {
+    margin: 0;
+    padding: 0 14px 14px;
+    background: white;
+    border-radius: 0 0 14px 14px;
+    label { max-width: none; min-width: 0; }
+    input, select { min-width: 0; width: 100%; min-height: 44px; font-size: 16px; }
+  }
+  .payroll-body .payroll-table { width: 100%; margin: 12px 0; overflow: visible; }
+  .payroll-body .payroll-table .table tbody tr.holiday-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px;
+    border: 0;
+    border-radius: 16px;
+    background: white;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, .06);
+    > td[data-label], > th[data-label] {
+      border: 0;
+      padding: 9px 10px;
+      background: #f5f7fa;
+      border-radius: 10px;
+      color: #1e293b;
+      text-align: left;
+      font-weight: 600;
+      &::before { display: block; float: none; width: auto; margin: 0 0 2px; color: #64748b; }
+      &::after { display: none; }
+    }
+    > th.holiday-name, > td.holiday-payment, > td.holiday-actions {
+      background: transparent;
+      padding: 0;
+      &::before { display: none; }
+    }
+    > th.holiday-name { grid-column: 1 / -1; font-size: 16px; font-weight: 700; }
+    > td.holiday-payment { display: flex; align-items: center; }
+    .payroll-pill {
+      display: inline-flex; gap: 6px; align-items: center;
+      &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    }
+    .payroll-actions { justify-content: flex-end; }
+    .payroll-action { width: 44px; height: 44px; border-radius: 10px; border: 0; }
+    .delete-holiday { background: #fef2f2; }
+  }
+  dialog .row { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; }
+  dialog .row label { width: 100%; padding: 0; }
+  dialog form footer { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .payroll-body .payroll-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .payroll-body .filters button { grid-column: 1 / -1; }
 }

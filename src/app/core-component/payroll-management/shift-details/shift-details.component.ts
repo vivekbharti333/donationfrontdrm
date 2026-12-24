@@ -54,6 +54,11 @@ export class ShiftDetailsComponent implements OnInit {
     return this.shiftMinutes - this.form.controls.breakMinutes.value;
   }
 
+  get workingDuration(): string {
+    const minutes = this.workingMinutes;
+    return Math.floor(minutes / 60) + ' hr ' + (minutes % 60) + ' min';
+  }
+
   get timingError(): string {
     const fields = this.form.controls;
     if (!this.shiftMinutes) return 'Choose different start and end times.';
@@ -93,13 +98,21 @@ export class ShiftDetailsComponent implements OnInit {
     });
   }
 
+  filterByStatus(status: string): void {
+    if (this.loading || this.saving || status === this.status) return;
+    this.status = status;
+    this.shifts = [];
+    this.saveError = this.success = '';
+    this.getShiftDetails();
+  }
+
   get filteredShifts(): ShiftRecord[] {
     const query = this.search.trim().toLowerCase();
     return query ? this.shifts.filter(shift => shift.shiftName.toLowerCase().includes(query)) : this.shifts;
   }
 
   changeStatus(shift: ShiftRecord): void {
-    const next = this.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    const next = shift.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
     if (this.saving || !confirm('Set ' + shift.shiftName + ' to ' + next + '?')) return;
     this.saving = true;
     this.success = this.saveError = '';
@@ -107,7 +120,7 @@ export class ShiftDetailsComponent implements OnInit {
       next: r => {
         this.saving = false;
         if (+r.responseCode !== 200) { this.saveError = r.responseMessage || 'Status change failed.'; return; }
-        this.success = 'Shift status updated.';
+        this.success = shift.shiftName + (next === 'ACTIVE' ? ' activated.' : ' deactivated.');
         this.getShiftDetails();
       },
       error: () => { this.saving = false; this.saveError = 'Check the shift before retrying.'; }

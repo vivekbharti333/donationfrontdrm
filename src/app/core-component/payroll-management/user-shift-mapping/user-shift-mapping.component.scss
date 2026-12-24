@@ -71,3 +71,103 @@ dialog::backdrop { background: #10182880; }
 .editor-user { display: block; margin-bottom: 18px; }
 .editor-user select { width: 100%; }
 dialog .fields { margin-bottom: 18px; }
+
+.assignment-heading .payroll-pill, .assignment-edit button :is(i, span) { display: none; }
+
+@media (max-width: 767px) {
+  .card.payroll-card {
+    width: auto;
+    margin-inline: -8px;
+    background: #f5f7fa;
+    box-shadow: none;
+  }
+  .payroll-toolbar .payroll-actions { margin: 0; }
+  .payroll-body .payroll-table { width: 100%; margin: 12px 0; overflow: visible; }
+  .payroll-body .payroll-table .table tbody tr.assignment-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px;
+    background: white;
+    border: 0;
+    border-radius: 16px;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, .06);
+
+    > td[data-label] {
+      padding: 9px 10px;
+      border: 0;
+      border-radius: 10px;
+      background: #f5f7fa;
+      text-align: left;
+      color: #1e293b;
+      font-weight: 600;
+      &::before { float: none; display: block; width: auto; margin: 0 0 2px; color: #64748b; }
+      &::after { display: none; }
+      small { display: block; color: #59677c; font-weight: 500; }
+    }
+    > td.assignment-heading, > td.assignment-edit {
+      grid-column: 1 / -1;
+      padding: 0;
+      background: transparent;
+      &::before { display: none; }
+    }
+    > td.assignment-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      strong { min-width: 0; font-size: 16px; }
+    }
+    .payroll-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      &::before { content: ''; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+      &[data-period="Current"] { color: #15803d; background: #f0fdf4; }
+      &[data-period="Upcoming"] { color: #1d4ed8; background: #eff6ff; }
+      &[data-period="Expired"] { color: #b91c1c; background: #fef2f2; }
+    }
+    .payroll-actions { margin: 0; }
+    .assignment-edit button {
+      width: 100%;
+      min-height: 44px;
+      border: 0;
+      border-radius: 10px;
+      color: #1d4ed8;
+      background: #eff6ff;
+      &:hover:enabled { background: #dbeafe; }
+      i, span { display: inline; color: inherit; }
+    }
+  }
+  dialog { scroll-padding-block: 72px 76px; }
+  dialog section { padding: 0 14px; border: 0; box-shadow: none; }
+  dialog .editor-heading {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 -14px 14px;
+    padding: 8px 14px;
+    background: #f5f7fa;
+  }
+  dialog fieldset { margin: 0; padding: 0; border: 0; }
+  dialog .editor-user select { min-height: 44px; font-size: 16px; }
+  dialog form footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 0;
+    background: white;
+    margin-top: 12px;
+    padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+    button { padding-inline: 8px; }
+    .primary { grid-column: 1 / -1; }
+  }
+  @media (min-width: 381px) and (min-height: 560px) {
+    dialog form footer {
+      position: sticky;
+      bottom: 0;
+      grid-template-columns: auto auto minmax(0, 1fr);
+      .primary { grid-column: auto; }
+    }
+  }
+}

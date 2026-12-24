@@ -6,7 +6,7 @@
   <div class="page-btn">
     <button type="button" class="btn btn-added" (click)="openNew()"
       [disabled]="loading || saving || !!loadError">
-      <i class="feather icon-plus-circle me-2"></i>Add New
+      <i class="feather icon-plus-circle me-2"></i>Add Shift
     </button>
   </div>
 </div>
@@ -15,52 +15,103 @@
 <div class="card table-list-card payroll-card">
   <div class="card-body payroll-body">
     <p role="alert" *ngIf="!visible && saveError">{{ saveError }}</p>
-    <div class="payroll-actions">
-      <button *ngFor="let value of ['ACTIVE','INACTIVE']" [disabled]="loading || saving" [attr.aria-pressed]="status===value"
-        (click)="status=value; shifts=[]; search=''; saveError=''; getShiftDetails()">{{ value | titlecase }}</button>
-    </div>
-    <div class="payroll-toolbar">
+    <div class="payroll-toolbar shift-toolbar">
+      <div class="shift-filter" role="group" aria-label="Filter shifts by status">
+        <button type="button" *ngFor="let value of ['ACTIVE','INACTIVE']" [disabled]="loading || saving"
+          [attr.aria-pressed]="status === value" (click)="filterByStatus(value)">{{ value | titlecase }}</button>
+      </div>
       <div class="payroll-search">
         <i class="feather icon-search" aria-hidden="true"></i>
         <input #query type="search" class="form-control" aria-label="Search Shift Details" placeholder="Search shifts by name"
           [value]="search" (input)="search = query.value">
       </div>
-      <span class="payroll-count"><strong>{{ filteredShifts.length }}</strong> Shifts</span>
+      <span class="payroll-count" [class.inactive-count]="status === 'INACTIVE'" *ngIf="!loading && !loadError" role="status">
+        <strong>{{ filteredShifts.length }}</strong> {{ filteredShifts.length === 1 ? 'shift' : 'shifts' }}
+      </span>
     </div>
     <p class="px-4" *ngIf="loading" role="status">Loading...</p>
-    <div class="table-responsive payroll-table">
-      <table class="table datanew" aria-label="Active shifts">
-        <thead>
-          <tr>
-            <th scope="col">Shift Name</th><th scope="col">Start Time</th><th scope="col">End Time</th>
-            <th scope="col">Break</th><th scope="col">Grace Period</th><th scope="col">Working Hours</th><th>Actions</th>
-          </tr>
-        </thead>
-        <tbody *ngIf="filteredShifts as rows">
-          <tr *ngFor="let shift of rows">
-            <th scope="row" data-label="Shift Name">{{ shift.shiftName }}</th>
-            <td data-label="Start Time">{{ shift.shiftStartTime }}</td>
-            <td data-label="End Time">{{ shift.shiftEndTime }} <small *ngIf="shift.shiftEndTime < shift.shiftStartTime">Next day</small></td>
-            <td data-label="Break">{{ shift.breakMinutes }} min</td>
-            <td data-label="Grace Period">{{ shift.graceMinutes }} min</td>
-            <td data-label="Working Hours"><strong>{{ shift.workingHours | number:'1.0-2' }} hours</strong></td>
-          <td data-label="Actions"><div class="payroll-actions">
-              <button [disabled]="saving" (click)="openNew(shift)">Edit</button>
-              <button [disabled]="saving" (click)="changeStatus(shift)">{{ status==='ACTIVE' ? 'Deactivate' : 'Activate' }}</button>
-            </div></td></tr>
-          <tr *ngIf="!rows.length">
-            <td colspan="7">{{ shifts.length ? 'No matching shifts.' : 'No shifts with this status.' }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <ng-container *ngIf="!loading && !loadError && filteredShifts as rows">
+      @if (rows.length) {
+      <div class="mobile-cards">
+        @for (shift of rows; track shift.id) {
+          <article class="shift-card">
+            <div class="card-header">
+              <i class="feather icon-clock shift-clock" aria-hidden="true"></i>
+              <div class="identity-details">
+                <h3 class="shift-name">{{ shift.shiftName }}</h3>
+                <strong class="hours">Working hours: {{ shift.workingHours | number:'1.0-2' }}</strong>
+              </div>
+            </div>
+            <div class="card-body">
+              <p><span class="label">Start time:</span> {{ shift.shiftStartTime }}</p>
+              <p><span class="label">End time:</span><span>{{ shift.shiftEndTime }}
+                <small *ngIf="shift.shiftEndTime < shift.shiftStartTime">Next day</small></span>
+              </p>
+              <p><span class="label">Break:</span> {{ shift.breakMinutes }} min</p>
+              <p><span class="label">Grace period:</span> {{ shift.graceMinutes }} min</p>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="status-btn" [class.btn-green]="shift.status === 'ACTIVE'"
+                [class.btn-red]="shift.status === 'INACTIVE'" [disabled]="saving"
+                [attr.aria-label]="shift.status + ' - change status of ' + shift.shiftName"
+                (click)="changeStatus(shift)">{{ shift.status }}</button>
+              <button type="button" class="icon-btn" [disabled]="saving" [attr.aria-label]="'Edit ' + shift.shiftName"
+                (click)="openNew(shift)">
+                <i class="feather icon-edit edit-icon" aria-hidden="true"></i>
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+      <div class="table-responsive payroll-table shift-table">
+        <table class="table datanew" aria-label="Shift details">
+          <thead>
+            <tr>
+              <th scope="col">Shift Name</th><th scope="col">Start Time</th><th scope="col">End Time</th>
+              <th scope="col">Break</th><th scope="col">Grace Period</th><th scope="col">Working Hours</th>
+              <th scope="col">Status</th><th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let shift of rows">
+              <th scope="row">{{ shift.shiftName }}</th>
+              <td data-label="Start Time">{{ shift.shiftStartTime }}</td>
+              <td data-label="End Time">{{ shift.shiftEndTime }} <small *ngIf="shift.shiftEndTime < shift.shiftStartTime">Next day</small></td>
+              <td data-label="Break">{{ shift.breakMinutes }} min</td>
+              <td data-label="Grace Period">{{ shift.graceMinutes }} min</td>
+              <td data-label="Working Hours"><strong>{{ shift.workingHours | number:'1.0-2' }} hours</strong></td>
+              <td data-label="Status">
+                <button type="button" class="shift-status" [class.active-shift]="shift.status === 'ACTIVE'"
+                  [disabled]="loading || saving" (click)="changeStatus(shift)"
+                  [attr.aria-label]="(shift.status | titlecase) + ' - change status of ' + shift.shiftName"
+                  [title]="(shift.status === 'ACTIVE' ? 'Deactivate ' : 'Activate ') + shift.shiftName">
+                  {{ shift.status | titlecase }}
+                </button>
+              </td>
+              <td data-label="Actions">
+                <button type="button" class="payroll-action" title="Edit shift" [attr.aria-label]="'Edit ' + shift.shiftName"
+                  [disabled]="loading || saving" (click)="openNew(shift)">
+                  <i class="feather icon-edit feather-edit" aria-hidden="true"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      } @else {
+        <p class="text-center pb-3">
+          {{ shifts.length ? 'No matching shifts.' : 'No ' + (status | lowercase) + ' shifts yet.' }}
+          <button type="button" *ngIf="search" (click)="search = ''; query.focus()">Clear search</button>
+        </p>
+      }
+    </ng-container>
 
   </div>
 </div>
 
 <p-dialog [header]="editing ? 'Edit Shift' : 'Add Shift'" [(visible)]="visible" [modal]="true" [draggable]="false"
   [resizable]="false" [closable]="!saving" [closeOnEscape]="!saving" appendTo="body"
-  [style]="{width:'580px', maxWidth:'95vw'}">
+  [blockScroll]="true" [style]="{width:'580px', maxWidth:'95vw', maxHeight:'92dvh'}">
   <form [formGroup]="form" (ngSubmit)="addShiftDetails()">
     <fieldset [disabled]="saving || loading || !!loadError">
       <label>Shift name
@@ -70,19 +121,19 @@
       <div class="fields">
         <label>Start time<input type="time" formControlName="shiftStartTime" required></label>
         <label>End time<input type="time" formControlName="shiftEndTime" required></label>
-        <label>Break (minutes)<input type="number" formControlName="breakMinutes" min="0" step="1" required></label>
-        <label>Grace period (minutes)<input type="number" formControlName="graceMinutes" min="0" step="1" required></label>
+        <label>Break (minutes)<input type="number" inputmode="numeric" formControlName="breakMinutes" min="0" step="1" required></label>
+        <label>Grace period (minutes)<input type="number" inputmode="numeric" formControlName="graceMinutes" min="0" step="1" required></label>
       </div>
       <div class="preview" aria-live="polite">
         <span>Working time after break</span>
-        <strong>{{ timingError ? '—' : (workingMinutes / 60 | number:'1.0-2') + ' hours' }}</strong>
+        <strong>{{ timingError ? 'Check the values below' : workingDuration }}</strong>
         <span *ngIf="shiftMinutes && form.controls.shiftEndTime.value < form.controls.shiftStartTime.value">Ends next day</span>
       </div>
       <p role="alert" *ngIf="timingError || saveError">{{ timingError || saveError }}</p>
       <p *ngIf="loadError" role="alert">{{ loadError }}</p>
       <footer>
         <button type="button" (click)="visible=false">Cancel</button>
-        <button type="submit" class="primary">{{ saving ? 'Saving…' : 'Save Shift' }}</button>
+        <button type="submit" class="primary">{{ saving ? 'Saving...' : editing ? 'Save changes' : 'Add shift' }}</button>
       </footer>
     </fieldset>
   </form>

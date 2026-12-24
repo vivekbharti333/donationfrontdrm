@@ -117,7 +117,8 @@ export class LeaveTypeMasterComponent implements OnInit {
   toggle(row: LeaveType): void {
     if (this.loading || this.saving || this.loadError) return;
     const action = row.active ? 'Deactivate' : 'Activate';
-    if (!confirm(action + ' ' + row.leaveName + '?')) return;
+    if (!confirm(action + ' ' + row.leaveName + '?' +
+        (row.active ? ' You can restore it from the Inactive list.' : ''))) return;
     this.saving = true;
     this.notice = this.saveError = '';
     this.service.updateLeaveTypeStatus(row.id, !row.active).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

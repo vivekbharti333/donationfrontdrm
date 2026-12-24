@@ -46,9 +46,98 @@ label { display:block; margin:0; font-weight:500; }
 .hint { color:#30537c; font-size:14px; }
 em, [role=alert] { color:#be311c; font-style:normal; }
 footer { justify-content:flex-end; border-top:1px solid #d8dce4; margin-top:18px; padding-top:18px; }
-@media(max-width:560px) {
-  .fields { grid-template-columns:1fr; gap:12px; }
-  .summary .avatar { display:none; }
-  .summary { padding:12px; }
-  footer { flex-wrap:wrap; }
+@media (max-width: 767px) {
+  .card.payroll-card { width: auto; margin-inline: -8px; background: #f5f7fa; box-shadow: none; }
+  .payroll-toolbar.salary-toolbar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .salary-toolbar .payroll-count { padding-inline: 9px; }
+  .payroll-body .payroll-table { width: 100%; margin: 12px 0; overflow: visible; }
+  .payroll-body .payroll-table .table tbody tr.salary-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px;
+    background: white;
+    border: 0;
+    border-radius: 16px;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, .06);
+    > td[data-label], > td.salary-message {
+      grid-column: 1 / -1;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: #1e293b;
+      text-align: left;
+      &::before, &::after { display: none; }
+    }
+    > td.employee-name { grid-row: 1; font-size: 16px; }
+    &:has(.salary-status) > td.employee-name { padding-right: 82px; }
+    > td.employee-login { color: #64748b; margin-top: -6px; font-size: 13px; }
+    > td.salary-status {
+      grid-row: 1;
+      grid-column: 2;
+      text-align: right;
+      .badge-active {
+        display: inline-flex; align-items: center; gap: 6px;
+        color: #15803d; background: #f0fdf4; padding: 5px 10px;
+        font-size: 12px; font-weight: 600; border-radius: 16px;
+        &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+      }
+    }
+    > td.salary-value, > td.salary-message {
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: #f5f7fa;
+    }
+    > td.salary-value {
+      grid-column: auto;
+      font-weight: 600;
+      &::before {
+        display: block; float: none; width: auto; margin: 0 0 2px;
+        color: #64748b; font-size: 13px; font-weight: 500;
+      }
+    }
+    > td.salary-message.failed { background: #fef2f2; color: #b91c1c; }
+    .payroll-action { border: 0; border-radius: 10px; }
+    .payroll-action:hover:enabled { background: #dbeafe; }
+  }
+  .payroll-card footer { border: 0; padding-top: 0; justify-content: center; text-align: center; }
+  .payroll-card footer button { min-height: 44px; }
+  h2 { font-size: 18px; gap: 8px; }
+  h2 i { width: 34px; height: 34px; font-size: 16px; }
+  .editor {
+    min-width: 0;
+    h3 { margin: 20px 0 12px; letter-spacing: 0; text-transform: none; font-size: 16px; }
+    h3::after { display: none; }
+    .person.summary { padding: 12px; gap: 8px; background: #f5f7fa; }
+    .summary .avatar { width: 40px; height: 40px; font-size: 17px; }
+    .avatar + div { flex: 1; min-width: 0; }
+    .summary b { font-size: 16px; }
+    .summary small, .summary .id { font-size: 13px; color: #475467; }
+    .summary .id b { display: inline; margin-left: 6px; font-size: 13px; }
+    .fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    label, .money { min-width: 0; }
+    .money { min-height: 46px; }
+    .money input { min-width: 0; flex: 1; }
+    input[name], select {
+      width: 100%; margin-top: 6px; padding: 8px 10px;
+      border: 1px solid #c6cad3; border-radius: 8px; background: white;
+    }
+    .salary-record { background: #f5f7fa; padding: 12px; border-radius: 10px; }
+    .salary-record > span { flex-basis: 100%; min-width: 0; font-size: 14px; }
+    .payroll-actions button { flex: 1 1 auto; min-height: 44px; }
+    .adjustment-footer button[type=submit] { background: #c55b09; border-color: #c55b09; color: white; }
+    footer {
+      background: white;
+      border: 0;
+      padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+      button { min-height: 44px; padding-inline: 10px; }
+    }
+  }
+  @media (min-height: 560px) {
+    .editor footer { position: sticky; bottom: 0; }
+  }
+}
+@media (max-width: 420px) {
+  .payroll-toolbar.salary-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .editor footer { display: grid; grid-template-columns: minmax(0, 1fr); position: static; }
 }

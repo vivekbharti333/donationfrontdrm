@@ -14,31 +14,31 @@
 <p *ngIf="usersError" role="alert">{{ usersError }} <button (click)="loadEmployees()">Retry</button></p>
 <div class="card table-list-card payroll-card">
   <div class="card-body payroll-body">
-    <div class="payroll-toolbar">
+    <div class="payroll-toolbar salary-toolbar">
       <div class="payroll-search">
         <i class="feather icon-search" aria-hidden="true"></i>
         <input #query type="search" class="form-control" aria-label="Search Salary Details" placeholder="Search by name or login ID"
           [value]="search" (input)="search = query.value; showPage(0)">
       </div>
-      <span class="payroll-count"><strong>{{ filtered.length }}</strong> Employees</span>
+      <span class="payroll-count" role="status"><strong>{{ filtered.length }}</strong> {{ filtered.length === 1 ? 'Employee' : 'Employees' }}</span>
     </div>
 
     <div class="table-responsive payroll-table">
-      <table class="table datanew">
+      <table class="table datanew" aria-label="Employee salaries">
         <thead><tr><th scope="col">Employee</th><th scope="col">Login ID</th><th scope="col">Monthly Salary</th><th scope="col">Overtime / hr</th><th scope="col">Effective From</th><th scope="col">Effective To</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
         <tbody>
-          <tr *ngFor="let user of rows">
-            <td data-label="Employee"><strong>{{ user.name }}</strong></td>
-            <td data-label="Login ID">{{ user.loginId }}</td>
+          <tr class="salary-row" *ngFor="let user of rows">
+            <td class="employee-name" data-label="Employee"><strong>{{ user.name }}</strong></td>
+            <td class="employee-login" data-label="Login ID">{{ user.loginId }}</td>
             <ng-container *ngIf="rates[user.id] as salary; else missing">
               <ng-container *ngIf="salary !== 'error'; else missing">
-                <td data-label="Monthly Salary">₹{{ salary.monthlySalary | number:'1.2-2' }}</td><td data-label="Overtime / hr">₹{{ salary.overtimeRate | number:'1.2-2' }}</td>
-                <td data-label="Effective From">{{ salary.effectiveFrom | date:'dd MMM yyyy' }}</td><td data-label="Effective To">{{ (salary.effectiveTo | date:'dd MMM yyyy') || 'Ongoing' }}</td>
-                <td data-label="Status"><span class="badge-active">Active</span></td>
+                <td class="salary-value" data-label="Monthly Salary">₹{{ salary.monthlySalary | number:'1.2-2' }}</td><td class="salary-value" data-label="Overtime / hr">₹{{ salary.overtimeRate | number:'1.2-2' }}</td>
+                <td class="salary-value" data-label="Effective From">{{ salary.effectiveFrom | date:'dd MMM yyyy' }}</td><td class="salary-value" data-label="Effective To">{{ (salary.effectiveTo | date:'dd MMM yyyy') || 'Ongoing' }}</td>
+                <td class="salary-status" data-label="Status"><span class="badge-active">Active</span></td>
               </ng-container>
             </ng-container>
-            <ng-template #missing><td colspan="5">{{ rates[user.id] === 'error' ? 'Unable to load salary' : rates[user.id] === null ? 'No active salary' : 'Loading…' }}</td></ng-template>
-            <td data-label="Actions"><button class="payroll-action" (click)="open(user)" [attr.aria-label]="'Manage salary for ' + user.name" [title]="rates[user.id] === 'error' ? 'Retry lookup' : rates[user.id] ? 'Manage salary' : 'Add salary'">
+            <ng-template #missing><td class="salary-message" [class.failed]="rates[user.id] === 'error'" colspan="5">{{ rates[user.id] === 'error' ? 'Unable to load salary' : rates[user.id] === null ? 'No active salary' : 'Loading…' }}</td></ng-template>
+            <td class="salary-action" data-label="Actions"><button class="payroll-action" (click)="open(user)" [attr.aria-label]="'Manage salary for ' + user.name" [title]="rates[user.id] === 'error' ? 'Retry lookup' : rates[user.id] ? 'Manage salary' : 'Add salary'">
                 <i class="fas" [ngClass]="rates[user.id] === 'error' ? 'fa-redo' : rates[user.id] ? 'fa-pen' : 'fa-rupee-sign'"></i>
                 <span class="mobile-action">{{ rates[user.id] === 'error' ? 'Retry' : rates[user.id] ? 'Manage salary' : 'Add salary' }}</span>
               </button></td>
@@ -56,13 +56,13 @@
 </div>
 
 <p-dialog [(visible)]="visible" [modal]="true" [draggable]="false" [resizable]="false" [closable]="!saving"
-  [closeOnEscape]="!saving" [style]="{width:'680px', maxWidth:'95vw'}" appendTo="body" styleClass="salary-dialog">
+  [closeOnEscape]="!saving" [blockScroll]="true" [style]="{width:'680px', maxWidth:'95vw', maxHeight:'92dvh'}" appendTo="body" styleClass="salary-dialog">
   <ng-template pTemplate="header">
     <h2><i class="fas fa-wallet"></i>{{ editing ? 'Edit' : 'Add' }} Salary Details</h2>
   </ng-template>
   <div class="editor">
     <ng-container *ngIf="!employee; else profile"><label for="employee">Select Employee</label><p-dropdown inputId="employee" [options]="employees" optionLabel="label" [filter]="true"
-        filterBy="label" filterPlaceholder="Search by name or ID" [showClear]="true" appendTo="body"
+        [resetFilterOnHide]="true" [panelStyle]="{maxWidth:'92vw'}" filterBy="label" filterPlaceholder="Search by name or ID" [showClear]="true" appendTo="body"
         [placeholder]="loadingUsers ? 'Loading employees…' : 'Search by name or ID'"
         [style]="{width:'100%'}" [disabled]="loadingUsers || saving || !!usersError"
         [ngModel]="employee" (ngModelChange)="selectEmployee($event)"></p-dropdown></ng-container>
@@ -82,7 +82,7 @@
       </div>
       <p *ngIf="adjustmentError" role="alert">{{ adjustmentError }}</p>
       <ng-container *ngIf="adjustments">
-        <div class="payroll-actions" *ngFor="let row of adjustments">
+        <div class="payroll-actions salary-record" *ngFor="let row of adjustments">
           <span>{{ row.salaryMonth }}/{{ row.salaryYear }} · {{ row.adjustmentType }} ₹{{ row.amount | number }} · {{ row.approvalStatus }} {{ row.reason }}</span>
           <ng-container *ngIf="!row.monthlyPayrollId && row.approvalStatus === 'PENDING'">
             <button [disabled]="saving" (click)="prepareAdjustment(row)">Edit</button>
@@ -99,10 +99,10 @@
               <label>Type<select name="type" [(ngModel)]="adjustmentType">
                 <option value="BONUS">Bonus</option><option value="INCENTIVE">Incentive</option><option value="DEDUCTION">Deduction</option>
               </select></label>
-              <label>Amount (₹)<input type="number" min="0.01" step="0.01" required name="amount" [(ngModel)]="amount"></label>
+              <label>Amount (₹)<input type="number" inputmode="decimal" min="0.01" step="0.01" required name="amount" [(ngModel)]="amount"></label>
               <label>Reason<input maxlength="255" name="reason" [(ngModel)]="reason"></label>
             </div>
-            <div class="payroll-actions">
+            <div class="payroll-actions adjustment-footer">
               <button type="submit" [disabled]="!adjustment.valid">{{ adjustmentId ? 'Save changes' : 'Submit adjustment' }}</button>
               <button type="button" (click)="prepareAdjustment()">Reset</button>
             </div>
@@ -112,7 +112,7 @@
     </section>
     <section *ngIf="!adjustments && history.length">
       <h3>Salary history</h3>
-      <div class="payroll-actions" *ngFor="let row of history">
+      <div class="payroll-actions salary-record" *ngFor="let row of history">
         <span>{{ row.effectiveFrom }} – {{ row.effectiveTo || 'Ongoing' }} · ₹{{ row.monthlySalary | number }} · {{ row.status }}</span>
         <button *ngIf="row.status === 'ACTIVE'" [disabled]="saving" (click)="edit(row)">Edit</button>
         <button [disabled]="saving" (click)="toggle(row)">{{ row.status === 'ACTIVE' ? 'Deactivate' : 'Activate' }}</button>
@@ -125,11 +125,11 @@
         <label>Salary Type<span class="locked">Monthly<i class="fas fa-lock"></i></span></label>
         <div class="fields">
           <label>Monthly Salary <em>*</em>
-            <span class="money">₹<input type="number" min="0" step="0.01" placeholder="0.00" formControlName="monthlySalary"></span>
+            <span class="money">₹<input type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" formControlName="monthlySalary"></span>
             <small role="alert" *ngIf="form.controls.monthlySalary.touched && form.controls.monthlySalary.invalid">Enter 0–9,999,999,999,999.99 with up to two decimals.</small>
           </label>
           <label>Overtime Rate per Hour <em>*</em>
-            <span class="money">₹<input type="number" min="0" step="0.01" formControlName="overtimeRate"></span>
+            <span class="money">₹<input type="number" inputmode="decimal" min="0" step="0.01" formControlName="overtimeRate"></span>
             <small role="alert" *ngIf="form.controls.overtimeRate.touched && form.controls.overtimeRate.invalid">Enter 0–99,999,999.99 with up to two decimals.</small>
           </label>
           <label>Effective From <em>*</em>
