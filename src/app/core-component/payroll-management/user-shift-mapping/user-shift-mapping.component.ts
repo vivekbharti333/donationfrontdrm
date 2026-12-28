@@ -98,26 +98,32 @@ export class UserShiftMappingComponent implements OnInit {
   }
 
   loadEmployees(): void {
+    if (this.loadingUsers || this.saving) return;
     const owner = this.cookies.get('superadminId');
-    if (!owner || ![Constant.mainAdmin, Constant.superAdmin].includes(this.cookies.get('roleType'))) {
+    const role = this.cookies.get('roleType');
+    if (!owner || ![Constant.mainAdmin, Constant.superAdmin].includes(role)) {
       this.usersError = 'Sign in as a payroll administrator to assign shifts.';
       return;
     }
     this.loadingUsers = true;
     this.usersError = '';
-    this.users.getUserListToGetDataForCall().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.users.getUserBySuperadminId().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         this.loadingUsers = false;
-        if (+response.responseCode === 204) {
-          this.employees = [];
-          this.selectEmployee(null);
+        const code = Number(response?.responseCode);
+        if (code !== 204 && (code !== 200 || !Array.isArray(response.listPayload))) {
+          this.usersError = response?.responseMessage || 'Unable to load employees.';
           return;
         }
-        if (+response.responseCode !== 200 || !Array.isArray(response.listPayload)) {
-          this.usersError = response.responseMessage || 'Unable to load employees.';
-          return;
-        }
-        this.employees = response.listPayload.map((user: Employee) => {
+        const all: Employee[] = code === 204 ? [] : response.listPayload;
+        const seen = new Set<number>();
+        this.employees = all.filter(user => {
+          const id = Number(user.id);
+          if (!Number.isSafeInteger(id) || id <= 0) return true;
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        }).map(user => {
           const id = Number(user.id);
           const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
           const display = [name, user.loginId].filter(Boolean).join(' - ') || 'User #' + user.id;
@@ -129,8 +135,9 @@ export class UserShiftMappingComponent implements OnInit {
             userCode: user.userCode, mobileNo: user.mobileNo,
             historyError, label: active ? display : display + ' (Inactive)' };
         });
+        const selected = this.employees.find(user => user.id === this.employee?.id);
         const first = this.employees.find(user => !user.historyError && user.active);
-        this.selectEmployee(first ?? this.employees.find(user => !user.historyError) ?? this.employees[0] ?? null);
+        this.selectEmployee(selected ?? first ?? this.employees.find(user => !user.historyError) ?? this.employees[0] ?? null);
       },
       error: () => {
         this.loadingUsers = false;

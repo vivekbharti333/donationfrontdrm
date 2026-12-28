@@ -26,13 +26,14 @@ describe('UserShiftMappingComponent', () => {
     fixture = TestBed.createComponent(UserShiftMappingComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    const users = http.expectOne(req => req.url.endsWith('/getUserDetails'));
+    const users = http.expectOne(req => req.url.endsWith('/getUserBySuperadminId'));
     expect(users.request.method).toBe('POST');
-    expect(users.request.body.payload).toEqual(jasmine.objectContaining({
-      requestedFor: 'ALL', roleType: 'SUPERADMIN', createdBy: '42', superadminId: '42'
-    }));
-    users.flush({ responseCode: 200, listPayload: [
-      user, { ...user, id: 8, status: 'Active' }, { ...user, id: 9, superadminId: '99' },
+    expect(users.request.body.payload).toEqual({
+      requestedFor: 'OPTION', roleType: 'SUPERADMIN', createdBy: 'manager',
+      loginId: 'manager', superadminId: '42', token: '42'
+    });
+    users.flush({ responseCode: 200, listPayload: [user,
+      { ...user, id: '7' }, { ...user, id: 8, status: 'Active' }, { ...user, id: 9, superadminId: '99' },
       { ...user, id: 10, status: 'INACTIVE' }, { ...user, id: 0 }
     ] });
     fixture.detectChanges();
@@ -50,6 +51,33 @@ describe('UserShiftMappingComponent', () => {
   afterEach(() => http.verify());
 
   const previous = { shiftId: 1, shiftName: 'Day', effectiveFrom: '2027-01-01', effectiveTo: null };
+
+  it('reads the current role, login and organization cookies on refresh', () => {
+    lookup().flush({ responseCode: 204 });
+    const cookies: Record<string, string> = {
+      roleType: 'MAINADMIN', loginId: 'main', superadminId: '99', token: 'new-token'
+    };
+    spyOn(TestBed.inject(CookieService), 'get').and.callFake(key => cookies[key]);
+    component.loadEmployees();
+    const request = http.expectOne(r => r.url.endsWith('/getUserBySuperadminId'));
+    expect(request.request.body.payload).toEqual({
+      requestedFor: 'OPTION', roleType: 'MAINADMIN', loginId: 'main', createdBy: 'main',
+      superadminId: '99', token: 'new-token'
+    });
+    request.flush({ responseCode: 200, listPayload: [{ ...user, id: 11, superadminId: '99' }] });
+    expect(component.employees.map(row => row.id)).toEqual([11]);
+    const history = lookup();
+    expect(history.request.body.payload).toEqual({ userId: 11, superadminId: '99' });
+    history.flush({ responseCode: 204 });
+  });
+
+  it('clears employees when the dropdown API returns no records', () => {
+    lookup().flush({ responseCode: 204 });
+    component.loadEmployees();
+    http.expectOne(r => r.url.endsWith('/getUserBySuperadminId')).flush({ responseCode: 204 });
+    expect(component.employees).toEqual([]);
+    expect(component.employee).toBeNull();
+  });
 
   it('renders the full Users response in Add New and loads the chosen employee', async () => {
     lookup().flush({ responseCode: 204 });

@@ -3,9 +3,9 @@ h1, h2, h3 { color:#0c102a; font-weight:700; margin:0; }
 h1 { font-size:30px; }
 p, small { color:#596174; margin:6px 0; }
 small { display:block; font-size:13px; font-weight:400; margin:3px 0 0; }
-.tools, footer, .person, h2, h3, .search, .money, .locked { display:flex; align-items:center; gap:12px; }
+.tools, footer, .person, h2, h3, .search, .money { display:flex; align-items:center; gap:12px; }
 .tools { justify-content:space-between; margin:24px 0; flex-wrap:wrap; }
-button, .search, .money, .locked, input[type=date] {
+button, .search, .money, input[type=date] {
   background:white; border:1px solid #c6cad3; border-radius:8px; min-height:42px; padding:0 14px;
   color:#10142e; font:inherit;
 }
@@ -27,21 +27,12 @@ td { border-top:1px solid #e6e8ee; }
 tbody tr:hover { background:#fffbf7; }
 .avatar, h2 i { background:#ffecdc; color:#c55b09; display:grid; place-items:center; width:40px; height:40px; border-radius:50%; font-weight:700; flex:none; }
 .badge-active, .saved { background:#e0f8e9; color:#17663b; padding:5px 10px; border-radius:6px; }
+.badge-active.scheduled { background:#fff4db; color:#854d0e; }
 .action { min-height:32px; width:38px; padding:0; }
-h2 { font-size:clamp(20px,3vw,27px); }
-h2 i { border-radius:12px; width:52px; height:52px; font-size:22px; }
-.summary { padding:14px 18px; background:#fff5ec; border-radius:12px; overflow-wrap:anywhere; }
-.summary .avatar { background:#ffdfbe; width:60px; height:60px; font-size:24px; }
-.summary b { display:block; font-size:19px; }
-.summary small { font-size:15px; }
-.id { margin-left:auto; padding-left:20px; border-left:1px solid #bcbcc3; flex:none; }
-h3 { text-transform:uppercase; font-size:14px; letter-spacing:3px; margin:24px 0 18px; }
-h3::after { content:''; flex:1; height:1px; background:#c7ccd6; }
 fieldset { padding:0; margin:0; border:none; min-width:0; }
 .fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin:18px 0; }
 label { display:block; margin:0; font-weight:500; }
 .locked, .money, input[type=date] { margin-top:6px; font-weight:400; }
-.locked { background:#eef0f5; justify-content:space-between; }
 .money input { border-left:1px solid #c6cad3; padding-left:12px; height:40px; }
 .hint { color:#30537c; font-size:14px; }
 em, [role=alert] { color:#be311c; font-style:normal; }
@@ -77,6 +68,7 @@ footer { justify-content:flex-end; border-top:1px solid #d8dce4; margin-top:18px
       grid-column: 2;
       text-align: right;
       .badge-active {
+        &.scheduled { background:#fff4db; color:#854d0e; }
         display: inline-flex; align-items: center; gap: 6px;
         color: #15803d; background: #f0fdf4; padding: 5px 10px;
         font-size: 12px; font-weight: 600; border-radius: 16px;
@@ -102,42 +94,119 @@ footer { justify-content:flex-end; border-top:1px solid #d8dce4; margin-top:18px
   }
   .payroll-card footer { border: 0; padding-top: 0; justify-content: center; text-align: center; }
   .payroll-card footer button { min-height: 44px; }
-  h2 { font-size: 18px; gap: 8px; }
-  h2 i { width: 34px; height: 34px; font-size: 16px; }
-  .editor {
-    min-width: 0;
-    h3 { margin: 20px 0 12px; letter-spacing: 0; text-transform: none; font-size: 16px; }
-    h3::after { display: none; }
-    .person.summary { padding: 12px; gap: 8px; background: #f5f7fa; }
-    .summary .avatar { width: 40px; height: 40px; font-size: 17px; }
-    .avatar + div { flex: 1; min-width: 0; }
-    .summary b { font-size: 16px; }
-    .summary small, .summary .id { font-size: 13px; color: #475467; }
-    .summary .id b { display: inline; margin-left: 6px; font-size: 13px; }
-    .fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-    label, .money { min-width: 0; }
-    .money { min-height: 46px; }
-    .money input { min-width: 0; flex: 1; }
-    input[name], select {
-      width: 100%; margin-top: 6px; padding: 8px 10px;
-      border: 1px solid #c6cad3; border-radius: 8px; background: white;
-    }
-    .salary-record { background: #f5f7fa; padding: 12px; border-radius: 10px; }
-    .salary-record > span { flex-basis: 100%; min-width: 0; font-size: 14px; }
-    .payroll-actions button { flex: 1 1 auto; min-height: 44px; }
-    .adjustment-footer button[type=submit] { background: #c55b09; border-color: #c55b09; color: white; }
-    footer {
-      background: white;
-      border: 0;
-      padding: 10px 0 max(10px, env(safe-area-inset-bottom));
-      button { min-height: 44px; padding-inline: 10px; }
-    }
-  }
-  @media (min-height: 560px) {
-    .editor footer { position: sticky; bottom: 0; }
-  }
 }
 @media (max-width: 420px) {
   .payroll-toolbar.salary-toolbar { grid-template-columns: minmax(0, 1fr); }
-  .editor footer { display: grid; grid-template-columns: minmax(0, 1fr); position: static; }
+}
+
+// PrimeNG appends the dialog to the document body.
+::ng-deep .p-dialog.salary-dialog {
+  border-radius: 18px;
+  overflow: hidden;
+  background: white;
+  .p-dialog-header, .p-dialog-content, .p-dialog-footer { padding-inline: clamp(14px, 4vw, 24px); background: white; }
+  .p-dialog-header { padding-block: 14px; border: none; }
+  .p-dialog-header-icon { width: 40px; height: 40px; }
+  .p-dialog-content { padding-block: 0 16px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .p-dialog-footer { padding-block: 0; border: none; }
+  .p-dialog-footer button { margin: 0; }
+  .p-dropdown { margin-top: 6px; border-radius: 10px; min-height: 46px; max-width: 100%; }
+}
+h2 { font-size: clamp(17px, 4vw, 21px); gap: 10px; line-height: 1.25; }
+h2 i { border-radius: 11px; font-size: 17px; }
+.editor {
+  font-size: 14px;
+  .summary { padding: 14px; background: #f5f7fb; border-radius: 12px; overflow-wrap: anywhere; }
+  .summary .avatar {
+    width: 72px;
+    height: 72px;
+    font-size: 24px;
+    overflow: hidden;
+    img { width: 100%; height: 100%; object-fit: cover; }
+  }
+  .summary b { display: block; font-size: 16px; }
+  .id { margin-left: auto; font-size: 12px; color: #58657a; text-align: right; }
+  .id b { font-size: 14px; color: #263550; }
+  button, summary { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; }
+  button i, summary i { font-size: 12px; }
+  .salary-tools, .period-actions { display: flex; gap: 8px; }
+  .salary-tools { margin-top: 8px; }
+  .salary-tools button { flex: 1; background: #fff7ee; color: #994409; border-color: #f8ddbe; }
+  .salary-tools button:hover:enabled { background: #ffebd6; }
+  h3, summary { font-size: 16px; font-weight: 700; justify-content: flex-start; margin: 16px 0 12px; }
+  summary { cursor: pointer; min-height: 42px; margin: 8px 0 0; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary i:first-child { color: #bd580d; font-size: 15px; }
+  summary i:last-child { margin-left: auto; color: #52647b; }
+  details[open] summary i:last-child { transform: rotate(180deg); }
+  summary span, .frequency, .state { font-size: 12px; font-weight: 600; background: #eff3f8; color: #475569; border-radius: 20px; padding: 4px 9px; }
+  h3 > * { margin-left: auto; }
+  article, .salary-record { padding: 12px; border: 1px solid #e0e6ef; border-radius: 12px; margin-top: 7px; }
+  article { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  article.selected { border-color: #ec8b3e; }
+  .period { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+  .period strong { font-size: 18px; }
+  strong small, .optional { display: inline; font-size: 12px; }
+  .period > small, .salary-record > span { flex-basis: 100%; margin: 0; }
+  .period i { margin-right: 7px; }
+  .enabled { background: #e2f8ed; color: #14633d; }
+  .upcoming { background: #fff1d9; color: #884509; }
+  .period-actions button { color: #26529a; background: #eef5ff; border-color: transparent; }
+  .period-actions .deactivate { color: #a42d32; background: #fff1f1; }
+  .period-actions button:hover:enabled { border-color: currentColor; }
+  .fields { gap: 14px; margin: 0; }
+  label { min-width: 0; color: #334155; font-weight: 600; }
+  .money, input[type=date], input[name], select {
+    width: 100%; min-width: 0; min-height: 46px; border: 1px solid #cfd7e2; border-radius: 10px;
+    background: white; padding: 0 11px; margin-top: 6px; font-weight: 400; color: #17233c;
+  }
+  .money input { flex: 1; height: 26px; }
+  .money:focus-within, input[type=date]:focus, input[name]:focus, select:focus {
+    border-color: #de711e; outline: none; box-shadow: 0 0 0 3px #fff1e6;
+  }
+  .hint { background: #f2f6fc; padding: 10px 12px; border-radius: 10px; font-size: 13px; margin: 14px 0 0; }
+  .adjustment-footer button[type=submit] { background: #b95009; border-color: #b95009; color: white; }
+}
+.salary-footer {
+  margin: 0; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); border-color: #edf0f5;
+  button { border-radius: 10px; min-height: 46px; font-size: 14px; }
+  .primary { background: #c45506; border-color: #c45506; }
+}
+@media (max-width: 600px) {
+  .editor {
+    .person.summary {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr) minmax(0, 38%);
+      gap: 8px;
+      padding: 10px;
+      align-items: center;
+    }
+    .summary .avatar { width: 64px; height: 64px; }
+    .person.summary > div { min-width: 0; }
+    .person.summary b { font-size: 14px; line-height: 1.35; }
+    .person.summary .id { display: flex; flex-direction: column; margin: 0; text-align: right; }
+    .person.summary .id b { order: -1; }
+    .person.summary small, .person.summary .id span { margin: 3px 0 0; font-size: 12px; line-height: 1.4; }
+    .period, .period-actions { width: 100%; }
+    .state { margin-left: auto; }
+    button { flex: 1; min-height: 44px; padding-inline: 8px; }
+    .fields { gap: 12px; }
+    .fields label { font-size: 13px; }
+    .money input { min-height: 32px; }
+    .money { gap: 8px; }
+    .money input { padding-left: 8px; }
+    input[type=date] { padding-inline: 6px; }
+    input::-webkit-date-and-time-value { text-align: left; }
+  }
+  .salary-footer { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
+  .salary-footer button { padding-inline: 4px; width: 100%; }
+}
+@media (max-width: 445px) {
+  .editor .fields { grid-template-columns: minmax(0, 1fr); }
+  .editor .optional { float: right; }
+  h2 i { width: 32px; height: 32px; }
+}
+@media (max-width: 380px) {
+  .editor .person.summary { padding: 6px; gap: 5px; }
+  .editor .person.summary b { font-size: 12px; }
 }

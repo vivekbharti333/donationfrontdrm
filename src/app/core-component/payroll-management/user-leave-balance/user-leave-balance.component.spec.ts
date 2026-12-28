@@ -20,7 +20,7 @@ describe('UserLeaveBalanceComponent', () => {
       imports: [UserLeaveBalanceComponent, HttpClientTestingModule, NoopAnimationsModule],
       providers: [
         { provide: CookieService, useValue: { get: (k: string) => k === 'roleType' ? 'SUPERADMIN' : '42' } },
-        { provide: UserManagementService, useValue: { getUserListToGetDataForCall: () =>
+        { provide: UserManagementService, useValue: { getUserBySuperadminId: () =>
           of({ responseCode: 200, listPayload: [user, { ...user, id: 8, superadminId: '99' },
             { ...user, id: 9, status: 'INACTIVE' }] }) } }
       ]

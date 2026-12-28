@@ -31,7 +31,7 @@ describe('UserAttendenceLocationComponent', () => {
       providers: [
         { provide: UserAttendenceLocationService, useValue: api },
         { provide: CookieService, useValue: { get: (key: string) => key === 'roleType' ? 'SUPERADMIN' : 'org1' } },
-        { provide: UserManagementService, useValue: { getUserDetailsList: () => of({ responseCode: 200, listPayload: [person] }) } },
+        { provide: UserManagementService, useValue: { getUserBySuperadminId: () => of({ responseCode: 200, listPayload: [person] }) } },
         { provide: AttendenceLocationService, useValue: { getAttendanceLocationsBySuperadminId: () => of({
           responseCode: 200, listPayload: [1, 2, 3].map(id => ({ id, status: 'ACTIVE', locationName: 'Office ' + id })),
         }) } },

@@ -32,8 +32,22 @@ input:not([type=checkbox]), select {
 }
 input:focus, select:focus { outline: 3px solid #ff902533; }
 input.ng-touched.ng-invalid { border-color: #bb2828; }
-.check { align-self: center; display: flex; gap: 9px; align-items: center; }
-.check input { width: 18px; height: 18px; accent-color: #da590b; }
+.policy-overtime {
+  align-self: end;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid #d4dae3;
+  border-radius: 8px;
+  cursor: pointer;
+  input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #c45108; cursor: pointer; }
+  span { margin-left: auto; font-size: 13px; font-weight: 600; }
+  input:checked ~ span { color: #167143; }
+  input:focus-visible { outline: 2px solid #c45108; outline-offset: 2px; }
+}
+#policy-overtime-help { font-size: 13px; margin: 8px 0 0; }
 fieldset h2:not(:first-child), footer { margin-top: 24px; padding-top: 20px; border-top: 1px solid #e5e9f0; }
 .days, footer { display: flex; gap: 8px; flex-wrap: wrap; }
 .days { margin: 10px 0 20px; }
@@ -136,7 +150,6 @@ dialog::backdrop { background: #10182880; }
   dialog fieldset h2:not(:first-child) { border: 0; padding-top: 0; margin-top: 22px; }
   dialog .fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   dialog .fields label { min-width: 0; }
-  dialog .check { min-height: 44px; }
   dialog .days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   dialog .days button { padding-inline: 2px; }
   dialog form footer {

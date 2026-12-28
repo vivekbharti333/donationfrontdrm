@@ -251,7 +251,7 @@
           <i class="feather icon-calendar"></i>
         </button>
 
-        <button class="icon-btn" (click)="openEditModal(dialogTemplate, u)">
+        <button type="button" class="icon-btn" aria-label="Edit user" (click)="openEditModal(dialogTemplate, u)">
           <i class="feather icon-edit edit-icon"></i>
         </button>
 
@@ -355,7 +355,9 @@
             </div>
           </div>
         </section>
-        @if (addressesUnavailable) {
+        @if (loadingAddresses) {
+          <p role="status">Loading addresses… You can edit the other details now.</p>
+        } @else if (addressesUnavailable) {
           <p class="address-warning" role="status">Addresses could not be loaded. Reopen this user to retry. Saving will leave existing addresses unchanged.</p>
         }
         <div class="addresses" formArrayName="addressList">

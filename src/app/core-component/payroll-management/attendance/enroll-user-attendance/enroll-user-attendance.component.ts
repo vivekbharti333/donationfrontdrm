@@ -102,7 +102,7 @@ export class EnrollUserAttendanceComponent implements OnInit, OnDestroy {
 
   loadUsers(): void {
     this.userListState = 'loading';
-    this.userManagement.getUserDetailsList().pipe(
+    this.userManagement.getUserBySuperadminId().pipe(
       timeout(15000),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({

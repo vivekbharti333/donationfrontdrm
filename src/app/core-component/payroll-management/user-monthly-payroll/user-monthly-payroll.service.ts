@@ -30,6 +30,8 @@ export interface PayrollRecord extends MonthlyPayroll {
   totalDays: number;
   workingDays: number;
   unpaidDays: number;
+  paidLeavePerMonth?: number;
+  autoAppliedLeaveDays?: number;
   monthlySalary: number;
   perDaySalary: number;
   attendanceDeduction: number;

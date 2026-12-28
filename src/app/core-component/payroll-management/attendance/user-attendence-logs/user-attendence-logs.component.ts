@@ -53,7 +53,7 @@ export class UserAttendenceLogsComponent implements OnInit {
   loadUsers(): void {
     this.userListState = 'loading';
     const organization = this.cookies.get('superadminId');
-    this.userManagement.getUserDetailsList().pipe(
+    this.userManagement.getUserBySuperadminId().pipe(
       timeout(15000),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({

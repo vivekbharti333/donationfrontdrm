@@ -122,7 +122,7 @@ export class UserAttendenceLocationComponent implements OnInit {
     this.locations = [];
     this.optionsRequest = forkJoin({
       branches: this.locationApi.getAttendanceLocationsBySuperadminId(),
-      people: this.editing ? of({ responseCode: 204 }) : this.userApi.getUserDetailsList(),
+      people: this.editing ? of({ responseCode: 204 }) : this.userApi.getUserBySuperadminId(),
     }).pipe(
       timeout(20000), takeUntilDestroyed(this.destroyRef), finalize(() => this.loadingOptions = false),
     ).subscribe({

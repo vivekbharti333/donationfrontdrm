@@ -1,11 +1,12 @@
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CookieService } from 'ngx-cookie-service';
 import { Constant } from 'src/app/core/constant/constants';
 import { PayrollPolicyComponent } from './payroll-policy.component';
 
 describe('PayrollPolicyComponent', () => {
   let component: PayrollPolicyComponent;
+  let fixture: ComponentFixture<PayrollPolicyComponent>;
   let http: HttpTestingController;
   const lookup = () => http.expectOne(Constant.Site_Url + 'getPayrollPolicyHistory');
 
@@ -17,12 +18,31 @@ describe('PayrollPolicyComponent', () => {
       } }]
     });
     http = TestBed.inject(HttpTestingController);
-    const fixture = TestBed.createComponent(PayrollPolicyComponent);
+    fixture = TestBed.createComponent(PayrollPolicyComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
   afterEach(() => http.verify());
+
+  it('shows a clickable overtime checkbox and sends the selected value', () => {
+    lookup().flush({ responseCode: 204 });
+    component.openNew();
+    component.form.patchValue({ effectiveFrom: '2026-12-01' });
+    fixture.detectChanges();
+    const box: HTMLInputElement = fixture.nativeElement.querySelector('input[formControlName="overtimeAllowed"]');
+    const label = box.closest('label')!;
+    expect(getComputedStyle(label).visibility).toBe('visible');
+    expect(getComputedStyle(label).pointerEvents).not.toBe('none');
+    expect(label.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(box.checked).toBeFalse();
+    label.click();
+    expect(box.checked).toBeTrue();
+    component.addPayrollPolicy();
+    const save = http.expectOne(Constant.Site_Url + 'addPayrollPolicy');
+    expect(save.request.body.payload.overtimeAllowed).toBeTrue();
+    save.flush({ responseCode: 409, responseMessage: 'Test response' });
+  });
 
   it('saves an overnight policy once and refreshes all periods', () => {
     const initial = lookup();
@@ -47,12 +67,17 @@ describe('PayrollPolicyComponent', () => {
   it('updates a selected historical policy by ID', () => {
     lookup().flush({
       responseCode: 200, listPayload: [{ ...component.form.getRawValue(), id: 6,
-        weeklyOff: 'SUNDAY', effectiveFrom: '2025-01-01', effectiveTo: '2025-12-31' }]
+        overtimeAllowed: true, weeklyOff: 'SUNDAY', effectiveFrom: '2025-01-01', effectiveTo: '2025-12-31' }]
     });
     component.openNew(component.history[0]);
+    fixture.detectChanges();
+    const box: HTMLInputElement = fixture.nativeElement.querySelector('input[formControlName="overtimeAllowed"]');
+    expect(box.checked).toBeTrue();
+    box.click();
     component.addPayrollPolicy();
     const edit = http.expectOne(Constant.Site_Url + 'updatePayrollPolicy');
     expect(edit.request.body.payload.id).toBe(6);
+    expect(edit.request.body.payload.overtimeAllowed).toBeFalse();
     expect(edit.request.body.payload.weeklyOff).toBe('SUNDAY');
     edit.flush({ responseCode: 409, responseMessage: 'Policy in use' });
     expect(component.saveError).toBe('Policy in use');

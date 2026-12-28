@@ -14,8 +14,8 @@ export class Constant {
     // public static Site_Url =
     //   typeof window !== 'undefined' &&
     //   ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) &&
-    //   window.location.port === '4200'
-    //     ? '/mycrm/'
+    //   window.location.port === '4200' 
+    //     ? '/mycrm/' 
     //     : 'http://localhost/mycrm/';  
     public static Site_Url = 'http://localhost/mycrm/';
     // public static Site_Url = "http://192.168.29.119/mycrm/";

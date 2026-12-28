@@ -1,5 +1,6 @@
 import { FormBuilder } from '@angular/forms';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { fakeAsync, tick } from '@angular/core/testing';
+import { BehaviorSubject, EMPTY, of, Subject, throwError } from 'rxjs';
 import { UsersComponent } from './users.component';
 
 describe('UsersComponent list and address editing', () => {
@@ -7,15 +8,67 @@ describe('UsersComponent list and address editing', () => {
   let api: any;
   let messages: any;
   let pagination: any;
+  let dialog: any;
+  let closed: Subject<void>;
   beforeEach(() => {
+    closed = new Subject<void>();
+    dialog = { open: jasmine.createSpy().and.callFake(() => ({
+      afterClosed: () => closed.asObservable(), close: () => closed.next()
+    })) };
     api = { getAddressDetailsByUserId: jasmine.createSpy(), updateUserDetails: jasmine.createSpy(),
       getUserDetailsList: () => of({ responseCode: 200, listPayload: [] }), getTeamleaderList: () => of({ responseCode: 200, listPayload: [] }) };
     messages = { add: jasmine.createSpy() };
     pagination = { tablePageSize: new BehaviorSubject({ skip: 0, limit: 2, pageSize: 2 }), calculatePageSize: new BehaviorSubject({}) };
     component = new UsersComponent({} as any, pagination, {} as any, {} as any, new FormBuilder(),
-      { getLoginUser: () => ({ roleType: 'SUPERADMIN' }) } as any, messages, api, {} as any, { get: () => 'SUPERADMIN' } as any);
+      { getLoginUser: () => ({ roleType: 'SUPERADMIN' }) } as any, messages, api, dialog, { get: () => 'SUPERADMIN' } as any);
     component.createForms();
   });
+  it('opens immediately, ignores double clicks and cancels a pending lookup on close', () => {
+    const pending = new Subject<any>();
+    api.getAddressDetailsByUserId.and.returnValues(pending, of({ responseCode: 204 }));
+    const user = { id: 1, loginId: 'first', firstName: 'Asha' };
+    component.openEditModal({} as any, user);
+    component.openEditModal({} as any, user);
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect(component.loadingAddresses).toBeTrue();
+    expect(component.editUserForm.value.loginId).toBe('first');
+    component.userUpdateDialog.close();
+    expect(pending.observed).toBeFalse();
+    component.openEditModal({} as any, { id: 2, loginId: 'second' });
+    expect(dialog.open).toHaveBeenCalledTimes(2);
+    expect(component.editUserForm.value.loginId).toBe('second');
+    expect(component.loadingAddresses).toBeFalse();
+    expect(component.addressList.length).toBe(2);
+  });
+  it('preserves typing when a delayed address arrives', () => {
+    const pending = new Subject<any>();
+    api.getAddressDetailsByUserId.and.returnValue(pending);
+    component.openEditModal({} as any, { id: 1, firstName: 'Asha' });
+    component.editUserForm.patchValue({ firstName: 'Updated' });
+    pending.next({ responseCode: 200, listPayload: [{ addressType: 'CURRENT', addressLine: 'Saved' }] });
+    pending.complete();
+    expect(component.editUserForm.value.firstName).toBe('Updated');
+    expect(component.addressList.at(0).value.addressLine).toBe('Saved');
+  });
+  it('keeps the dialog usable when the address request ends without a response', () => {
+    api.getAddressDetailsByUserId.and.returnValue(EMPTY);
+    component.openEditModal({} as any, { id: 1 });
+    expect(dialog.open).toHaveBeenCalled();
+    expect(component.loadingAddresses).toBeFalse();
+    expect(component.addressesUnavailable).toBeTrue();
+  });
+  it('omits pending addresses on save and handles a timeout', fakeAsync(() => {
+    api.getAddressDetailsByUserId.and.returnValue(new Subject());
+    api.updateUserDetails.and.returnValue(of({ responseCode: 400 }));
+    component.openEditModal({} as any, { id: 1, firstName: 'Asha', lastName: 'Raj', roleType: 'ADMIN',
+      mobileNo: '9876543210', alternateMobile: '9876543211', service: 'DONATION', permissions: ['create-user'] });
+    component.editUserForm.get('permissions')!.setValue(['create-user']);
+    component.updateUserDetails();
+    expect(api.updateUserDetails.calls.mostRecent().args[0].addressList).toBeUndefined();
+    tick(12000);
+    expect(component.loadingAddresses).toBeFalse();
+    expect(component.addressesUnavailable).toBeTrue();
+  }));
   it('requires a permission before updating', () => {
     const permissions = component.editUserForm.get('permissions')!;
     expect(permissions.hasError('required')).toBeTrue();

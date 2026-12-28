@@ -20,7 +20,7 @@ describe('AttendanceCorrectionComponent', () => {
       imports: [AttendanceCorrectionComponent, HttpClientTestingModule, NoopAnimationsModule],
       providers: [
         { provide: CookieService, useValue: { get: (key: string) => key === 'roleType' ? 'SUPERADMIN' : '42' } },
-        { provide: UserManagementService, useValue: { getUserListToGetDataForCall: () =>
+        { provide: UserManagementService, useValue: { getUserBySuperadminId: () =>
           of({ responseCode: 200, listPayload: [user, { ...user, id: 8 },
             { ...user, id: 9, superadminId: '99' }, { ...user, id: 10, status: 'INACTIVE' }] }) } }
       ]

@@ -23,16 +23,26 @@ export interface Adjustment {
   monthlyPayrollId?: number;
 }
 
-interface SalaryResponse {
+export interface SalaryListRow extends SalaryDetails {
+  userId: number;
+}
+
+interface SalaryResponse<T = SalaryDetails> {
   responseCode: number;
   responseMessage: string;
-  listPayload?: SalaryDetails[];
+  listPayload?: T[];
   payload?: SalaryDetails;
 }
 
 @Injectable({ providedIn: 'root' })
 export class UserSalaryDetailsService {
   constructor(private http: HttpClient, private cookies: CookieService) { }
+
+  getUserSalaryList(userIds: number[]) {
+    const payload = { userIds, superadminId: this.cookies.get('superadminId') };
+    return this.http.post<SalaryResponse<SalaryListRow>>(
+      Constant.Site_Url + 'getUserSalaryList', { payload });
+  }
 
   getUserSalaryDetails(userId: number) {
     const payload = { userId, superadminId: this.cookies.get('superadminId') };

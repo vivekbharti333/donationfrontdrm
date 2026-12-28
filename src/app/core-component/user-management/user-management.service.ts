@@ -34,6 +34,19 @@ export class UserManagementService {
     return  this.http.post<any>(Constant.Site_Url+"doLogin",request);
   }
 
+  getUserBySuperadminId(): Observable<any> {
+    const loginId = this.cookieService.get('loginId');
+    const payload = {
+      requestedFor: 'OPTION',
+      createdBy: loginId,
+      roleType: this.cookieService.get('roleType'),
+      loginId,
+      token: this.cookieService.get('token'),
+      superadminId: this.cookieService.get('superadminId')
+    };
+    return this.http.post(Constant.Site_Url + 'getUserBySuperadminId', { payload });
+  }
+
   getUserDetailsList(): Observable<any> {
     let request: any = {
       payload: {

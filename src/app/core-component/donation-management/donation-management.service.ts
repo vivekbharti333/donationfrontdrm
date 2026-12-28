@@ -35,7 +35,7 @@ export class DonationManagementService {
 
       }
     };
-    return this.http.post<DonationDetailsRequest>(Constant.Site_Url + "getFundRisingOfficersBySuperadminId", request);
+    return this.http.post<DonationDetailsRequest>(Constant.Site_Url + "getUserBySuperadminId", request);
   }
 
   

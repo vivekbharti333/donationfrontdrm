@@ -1,4 +1,5 @@
 import { userRolesForService } from '../user-roles';
+import { userImageSource } from '../user-image';
 import { addressFields, personalFields } from '../user-form-fields';
 import { editUserPermissionsForService } from '../user-service-permissions';
 import { Component, importProvidersFrom, TemplateRef } from '@angular/core';
@@ -24,7 +25,7 @@ import { CookieService } from 'ngx-cookie-service';
 import { Constant } from 'src/app/core/constant/constants';
 import { FormGroup, FormArray, FormBuilder, Validators} from '@angular/forms';
 import { AuthenticationService } from 'src/app/auth/authentication.service'; 
-import { Subject } from 'rxjs';
+import { Subject, Subscription, defaultIfEmpty, timeout } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { parsePermissions } from 'src/app/core/helpers/dashboard-permissions';
 
@@ -44,7 +45,8 @@ export class UsersComponent {
   private filteredData: any[] = [];
   private listRequestId = 0;
   private selectedRoleType = '';
-  private addressRequestId = 0;
+  private addressRequest?: Subscription;
+  public loadingAddresses = false;
   public isUpdatingUser = false;
   public loginUser: any;
   public isMainAdmin: boolean = false;
@@ -135,7 +137,8 @@ export class UsersComponent {
 
   ngOnDestroy(): void {
     this.listRequestId++;
-    this.addressRequestId++;
+    this.addressRequest?.unsubscribe();
+    this.userUpdateDialog?.close();
     this.destroyed$.next();
     this.destroyed$.complete();
   }
@@ -258,12 +261,58 @@ export class UsersComponent {
   }
 
   openEditModal(templateRef: TemplateRef<any>, user: any): void {
+    if (this.userUpdateDialog) return;
+    this.sameAsCurrentAddress = false;
+    this.addressList.clear();
+    this.addressesUnavailable = false;
+    this.loadingAddresses = true;
     this.editUserSuperadminId = String(
       user?.superadminId || this.loginUser?.superadminId || this.loginUser?.loginId || ''
     );
+    const formattedDob = this.formatValidityDateForInput(user['dob']);
+    const service = user.service || this.loginUser?.service || '';
+    this.userRoleList = userRolesForService(service, this.loginUser?.roleType || this.cookieService.get('roleType'));
+    this.currentRoleOutsideList = this.userRoleList.some(role => role.value === user.roleType)
+      ? '' : user.roleType || '';
+    const savedPermissions = parsePermissions(user.permissions, service);
+    const availablePermissions = new Set(editUserPermissionsForService(service, this.isMainAdmin).map(option => option.value));
+    this.retainedPermissions = savedPermissions.filter(permission => !availablePermissions.has(permission));
+
+    this.editUserForm.patchValue({
+      loginId: user['loginId'],
+      firstName: user['firstName'],
+      lastName: user['lastName'],
+      roleType: user['roleType'],
+      service,
+      mobileNo: user['mobileNo'],
+      alternateMobile: user['alternateMobile'],
+      emailId: user['emailId'],
+      dob: formattedDob,
+      userPicture: user['userPicture'],
+      createdBy: user['createdBy'],
+      permissions: savedPermissions.filter(permission => availablePermissions.has(permission))
+    });
+
+    this.editUserForm.markAsPristine();
+    this.editUserForm.markAsUntouched();
+    this.userPhoto = this.userImageUrl(user);
+
+    this.userUpdateDialog = this.dialog.open(templateRef, {
+      width: '1100px',
+      maxWidth: '95vw',
+      maxHeight: '92vh',
+      disableClose: true,
+      panelClass: ['custom-modal', 'user-edit-dialog'],
+    });
+    this.userUpdateDialog.afterClosed().pipe(takeUntil(this.destroyed$)).subscribe(() => {
+      this.addressRequest?.unsubscribe();
+      this.userUpdateDialog = undefined;
+      this.loadingAddresses = false;
+    });
+
     this.getAddressDetailsByUserId(user, addresses => {
       this.addressesUnavailable = addresses === null;
-      this.sameAsCurrentAddress = false;
+      this.loadingAddresses = false;
       const addressMap = new Map<string, any>();
       if (addresses) {
         addresses.forEach(addr => {
@@ -273,9 +322,6 @@ export class UsersComponent {
           }
         });
       }
-
-      // Clear existing addressList FormArray
-      this.addressList.clear();
 
       const addressTypes = addresses ? ['CURRENT', 'PERMANENT'] : [];
       addressTypes.forEach(type => {
@@ -292,42 +338,6 @@ export class UsersComponent {
           pincode: existing?.pincode || '',
         });
         this.addressList.push(addressGroup);
-      });
-
-      const formattedDob = this.formatValidityDateForInput(user['dob']);
-      const service = user.service || this.loginUser?.service || '';
-      this.userRoleList = userRolesForService(service, this.loginUser?.roleType || this.cookieService.get('roleType'));
-      this.currentRoleOutsideList = this.userRoleList.some(role => role.value === user.roleType)
-        ? '' : user.roleType || '';
-      const savedPermissions = parsePermissions(user.permissions, service);
-      const availablePermissions = new Set(editUserPermissionsForService(service, this.isMainAdmin).map(option => option.value));
-      this.retainedPermissions = savedPermissions.filter(permission => !availablePermissions.has(permission));
-  
-      this.editUserForm.patchValue({
-        loginId: user['loginId'],
-        firstName: user['firstName'],
-        lastName: user['lastName'],
-        roleType: user['roleType'],
-        service,
-        mobileNo: user['mobileNo'],
-        alternateMobile: user['alternateMobile'],
-        emailId: user['emailId'],
-        dob: formattedDob,
-        userPicture: user['userPicture'],
-        createdBy: user['createdBy'],
-        permissions: savedPermissions.filter(permission => availablePermissions.has(permission))
-      });
-  
-      this.editUserForm.markAsPristine();
-      this.editUserForm.markAsUntouched();
-      this.userPhoto = this.userImageUrl(user);
-  
-      this.userUpdateDialog = this.dialog.open(templateRef, {
-        width: '1100px',
-        maxWidth: '95vw',
-        maxHeight: '92vh',
-        disableClose: true,
-        panelClass: ['custom-modal', 'user-edit-dialog'],
       });
     });
   }
@@ -600,39 +610,22 @@ export class UsersComponent {
       });
   }
 
-  // public getAddressDetailsByUserId(user:any) {
-  //   this.userAddressList ;
-  //   this.userManagementService.getAddressDetailsByUserId(user)
-  //     .subscribe({
-  //       next: (response: any) => {
-  //         if (response['responseCode'] == '200') {
-  //           this.userAddressList = JSON.parse(JSON.stringify(response['listPayload']));
-           
-  //         } else {
-            
-  //         }
-  //       },
-        
-  //     });
-  // }
-
   public getAddressDetailsByUserId(user: any, callback: (addresses: any[] | null) => void): void {
-    const requestId = ++this.addressRequestId;
-    this.userManagementService.getAddressDetailsByUserId(user).pipe(takeUntil(this.destroyed$)).subscribe({
+    this.addressRequest?.unsubscribe();
+    this.addressRequest = this.userManagementService.getAddressDetailsByUserId(user).pipe(
+      timeout(12000),
+      defaultIfEmpty(null),
+      takeUntil(this.destroyed$)
+    ).subscribe({
       next: (response: any) => {
-        if (requestId !== this.addressRequestId) return;
-        const responseCode = Number(response?.responseCode);
-        if (responseCode === 204) {
+        const code = Number(response?.responseCode);
+        if (code === 204) {
           callback([]);
           return;
         }
-        const addresses = response?.listPayload;
-        callback(responseCode === 200 && Array.isArray(addresses) ? addresses : null);
+        callback(code === 200 && Array.isArray(response?.listPayload) ? response.listPayload : null);
       },
-      error: () => {
-        if (requestId !== this.addressRequestId) return;
-        callback(null);
-      }
+      error: () => callback(null)
     });
   }
 
@@ -740,25 +733,7 @@ export class UsersComponent {
   }
 
   private resolveUserImage(value: any, superadminId: any): string {
-    const imageValue = String(value || '').trim();
-    if (!imageValue) {
-      return 'assets/img/profiles/avatar-02.jpg';
-    }
-    if (/^(data:image\/|blob:|https?:)/i.test(imageValue)) {
-      return imageValue;
-    }
-    if (imageValue.length > 100 && /^[A-Za-z0-9+/=\r\n]+$/.test(imageValue)) {
-      return 'data:image/png;base64,' + imageValue;
-    }
-    const tenantId = String(superadminId || '').trim();
-    const service = String(this.loginUser?.service || '').trim();
-    if (!tenantId || !service) {
-      return 'assets/img/profiles/avatar-02.jpg';
-    }
-    return Constant.Site_Url + 'userImage/'
-      + encodeURIComponent(service) + '/'
-      + encodeURIComponent(tenantId) + '/'
-      + encodeURIComponent(imageValue);
+    return userImageSource(value, superadminId, this.loginUser?.service) || 'assets/img/profiles/avatar-02.jpg';
   }
 
   updateUserDetails(): void {
@@ -772,7 +747,7 @@ export class UsersComponent {
     this.isUpdatingUser = true;
     const userDetails = this.editUserForm.getRawValue();
     userDetails.permissions = [...this.retainedPermissions, ...(userDetails.permissions || [])];
-    if (this.addressesUnavailable) delete userDetails.addressList;
+    if (this.loadingAddresses || this.addressesUnavailable) delete userDetails.addressList;
     this.userManagementService.updateUserDetails(userDetails).subscribe({
       next: response => {
         this.isUpdatingUser = false;

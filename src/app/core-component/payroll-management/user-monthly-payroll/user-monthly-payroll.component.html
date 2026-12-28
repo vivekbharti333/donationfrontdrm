@@ -6,7 +6,7 @@
   <div class="page-btn">
     <button type="button" class="btn btn-added" (click)="openNew()"
       [disabled]="!employee || loading || saving || !!usersError || !!lookupError">
-      <i class="feather icon-plus-circle me-2"></i>Add New
+      <i class="fas fa-calculator me-2" aria-hidden="true"></i>Calculate Salary
     </button>
   </div>
 </div>
@@ -49,7 +49,7 @@
     <p *ngIf="!records.length">No payroll for this month.</p>
     <p *ngIf="records.length"><strong>{{ records.length }} employees · Net payroll ₹{{ organizationTotal | number:'1.2-2' }}</strong></p>
     <table class="table" *ngIf="records.length" aria-label="Organization payroll">
-      <thead><tr><th>Employee</th><th>Net salary</th><th>Status</th><th>Payment</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Employee</th><th>Transferable amount</th><th>Status</th><th>Payment</th><th>Actions</th></tr></thead>
       <tbody><tr *ngFor="let row of records">
         <td>{{ row.employeeName }} (#{{ row.userId }})</td><td>₹{{ row.netSalary | number:'1.2-2' }}</td>
         <td>{{ row.payrollStatus | titlecase }}</td><td>{{ row.paymentStatus | titlecase }}</td>
@@ -80,14 +80,14 @@
     <div class="table-responsive payroll-table">
       <table class="table datanew" aria-label="Monthly payroll">
         <thead>
-          <tr><th scope="col">Salary Month</th><th scope="col">Working Days</th><th scope="col">Monthly Salary</th><th scope="col">Net Salary</th><th scope="col">Payroll Status</th><th scope="col">Payment</th><th scope="col">Actions</th></tr>
+          <tr><th scope="col">Salary Month</th><th scope="col">Working Days</th><th scope="col">Monthly Salary</th><th scope="col">Transferable amount</th><th scope="col">Payroll Status</th><th scope="col">Payment</th><th scope="col">Actions</th></tr>
         </thead>
         <tbody>
           <tr *ngFor="let item of history">
             <td data-label="Salary Month"><strong>{{ months[item.salaryMonth - 1] }} {{ item.salaryYear }}</strong></td>
             <td data-label="Working Days">{{ item.workingDays }}</td>
             <td data-label="Monthly Salary">&#8377;{{ item.monthlySalary | number:'1.2-2' }}</td>
-            <td data-label="Net Salary"><strong>&#8377;{{ item.netSalary | number:'1.2-2' }}</strong></td>
+            <td data-label="Transferable amount"><strong>&#8377;{{ item.netSalary | number:'1.2-2' }}</strong></td>
             <td data-label="Payroll Status"><span class="payroll-pill">{{ item.payrollStatus | titlecase }}</span></td>
             <td data-label="Payment"><span class="payroll-pill" [class.paid]="item.paymentStatus === 'PAID'">{{ item.paymentStatus | titlecase }}</span></td>
             <td data-label="Actions"><div class="payroll-actions"><button class="payroll-action" title="View salary breakdown" aria-label="View salary breakdown"
@@ -116,7 +116,7 @@
 <dialog #editor aria-labelledby="editorTitle" (cancel)="saving && $event.preventDefault()">
   <section>
     <div class="editor-heading">
-      <h2 id="editorTitle">{{ editing ? 'Recalculate' : 'Add' }} Monthly Payroll</h2>
+      <h2 id="editorTitle">{{ editing ? 'Recalculate' : 'Calculate' }} Monthly Payroll</h2>
       <button type="button" aria-label="Close" [disabled]="saving" (click)="editor.close()">&times;</button>
     </div>
     <p><strong>{{ employee?.label }}</strong></p>
@@ -143,7 +143,7 @@
             <option [ngValue]="false">Manual totals</option>
           </select>
         </label>
-        <p *ngIf="automatic">Uses attendance summaries and approved adjustments for the month.</p>
+        <p *ngIf="automatic">Working days determine the daily rate. Approved paid leave counts first. Any remaining monthly allowance covers absences automatically.</p>
         <ng-container *ngIf="!automatic">
         <h2><i class="fas fa-calendar-check"></i>Attendance</h2>
         <div class="summary" *ngIf="calendarDays">{{ calendarDays }} calendar days · {{ workingDays }} working days</div>
@@ -172,7 +172,7 @@
         <div *ngIf="preview as result" class="preview" role="status">
           <div class="net">
             <span>Preview · {{ months[month - 1] }} {{ year }}</span>
-            <h2>Net salary ₹{{ result.netSalary | number:'1.2-2' }}</h2>
+            <h2>Transferable amount ₹{{ result.netSalary | number:'1.2-2' }}</h2>
             <span *ngIf="editing">Previous net salary ₹{{ editing.netSalary | number:'1.2-2' }}</span>
           </div>
           <ng-container *ngTemplateOutlet="salaryDetails; context: { $implicit: result }"></ng-container>
@@ -182,7 +182,7 @@
         <footer>
           <button type="button" (click)="editor.close()">Cancel</button>
           <button type="button" (click)="resetDraft()">Reset</button>
-          <button type="submit" class="primary">{{ saving ? 'Calculating…' : !preview ? 'Preview' : editing ? 'Save recalculation' : 'Generate Payroll' }}</button>
+          <button type="submit" class="primary">{{ saving ? 'Calculating…' : !preview ? (automatic ? 'Calculate from attendance' : 'Preview') : editing ? 'Save recalculation' : 'Generate Payroll' }}</button>
         </footer>
       </fieldset>
     </form>
@@ -196,7 +196,7 @@
       <button type="button" aria-label="Close" (click)="details.close()">&times;</button>
     </div>
     <div class="net">
-      <span>Net salary · {{ months[row.salaryMonth - 1] }} {{ row.salaryYear }}</span>
+      <span>Transferable amount · {{ months[row.salaryMonth - 1] }} {{ row.salaryYear }}</span>
       <h2>₹{{ row.netSalary | number:'1.2-2' }}</h2>
       {{ row.payrollStatus | titlecase }} · {{ row.paymentStatus | titlecase }}
       <div *ngIf="row.paymentDate">{{ row.paymentDate | date:'dd MMM yyyy' }} {{ row.paymentReference }}</div>
@@ -235,8 +235,20 @@
       <dt>Attendance ({{ row.unpaidDays }} unpaid days)</dt><dd>− ₹{{ row.attendanceDeduction | number:'1.2-2' }}</dd>
       <dt>Other deductions</dt><dd>− ₹{{ row.otherDeduction | number:'1.2-2' }}</dd>
     </dl>
-    <h2>Attendance</h2>
-    <p>{{ row.workingDays }} working days · {{ row.totalWorkingHours }} hours including overtime</p>
-    <p>{{ row.presentDays }} present · {{ row.halfDays }} half days · {{ row.absentDays }} absent · {{ row.paidLeaveDays }} paid leave</p>
+    <h2>Attendance and leave</h2>
+    <dl>
+      <dt>Working days</dt><dd>{{ row.workingDays }}</dd>
+      <dt>Full days present</dt><dd>{{ row.presentDays }}</dd>
+      <dt>Half days worked</dt><dd>{{ row.halfDays }}</dd>
+      <dt>Absences before adjustment</dt><dd>{{ row.absentDays }}</dd>
+      <ng-container *ngIf="row.autoAppliedLeaveDays != null">
+        <dt>Monthly paid leave allowance</dt><dd>{{ row.paidLeavePerMonth }}</dd>
+        <dt>Approved paid leave</dt><dd>{{ (row.paidLeaveDays - row.autoAppliedLeaveDays) | number:'1.0-2' }}</dd>
+        <dt>Automatically covered</dt><dd>{{ row.autoAppliedLeaveDays }}</dd>
+      </ng-container>
+      <dt>Total paid leave used</dt><dd>{{ row.paidLeaveDays }}</dd>
+      <dt>Deductible days</dt><dd>{{ row.unpaidDays }}</dd>
+    </dl>
+    <p>{{ row.totalWorkingHours }} hours including overtime</p>
     <p>{{ row.weeklyOffDays }} weekly days off · {{ row.holidayDays }} holidays</p>
 </ng-template>

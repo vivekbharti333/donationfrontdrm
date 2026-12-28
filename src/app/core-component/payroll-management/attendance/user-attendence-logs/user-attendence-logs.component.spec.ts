@@ -18,7 +18,7 @@ describe('UserAttendenceLogsComponent', () => {
         { provide: UserAttendenceLogsService, useValue: { getAttendanceLog: api } },
         { provide: CookieService, useValue: { get: (key: string) =>
           new Map([['roleType', 'SUPERADMIN'], ['loginId', 'staff1'], ['superadminId', 'org1']]).get(key) || '' } },
-        { provide: UserManagementService, useValue: { getUserDetailsList: () => of({
+        { provide: UserManagementService, useValue: { getUserBySuperadminId: () => of({
           responseCode: 200, listPayload: [
             { loginId: 'staff2', firstName: 'Asha', lastName: 'Rao', superadminId: 'org1' },
             { loginId: 'staff3', superadminId: 'org2' },

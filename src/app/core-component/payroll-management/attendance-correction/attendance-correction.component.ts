@@ -76,7 +76,7 @@ export class AttendanceCorrectionComponent implements OnInit {
     }
     this.loadingUsers = true;
     this.usersError = '';
-    this.users.getUserListToGetDataForCall().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.users.getUserBySuperadminId().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: r => {
         this.loadingUsers = false;
         if (+r.responseCode === 204) return;

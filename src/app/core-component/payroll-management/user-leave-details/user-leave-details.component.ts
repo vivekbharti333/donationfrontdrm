@@ -236,7 +236,7 @@ export class UserLeaveDetailsComponent implements OnInit {
     }
     this.loadingUsers = true;
     this.usersError = '';
-    this.users.getUserListToGetDataForCall().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.users.getUserBySuperadminId().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         this.loadingUsers = false;
         if (+response.responseCode === 204) return;

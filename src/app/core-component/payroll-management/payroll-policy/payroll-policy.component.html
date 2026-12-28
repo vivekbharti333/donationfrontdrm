@@ -107,8 +107,13 @@
       </div>
       <div class="fields">
         <label>Paid leave days per month<input inputmode="decimal" type="number" min="0" step="0.01" formControlName="paidLeavePerMonth"></label>
-        <label class="check"><input type="checkbox" formControlName="overtimeAllowed"> Allow overtime</label>
+        <label class="policy-overtime">
+          <input type="checkbox" formControlName="overtimeAllowed" aria-describedby="policy-overtime-help">
+          <strong>Allow overtime</strong>
+          <span aria-hidden="true">{{ form.controls.overtimeAllowed.value ? 'On' : 'Off' }}</span>
+        </label>
       </div>
+      <p id="policy-overtime-help">When enabled, payroll pays extra hours at each employee’s overtime rate.</p>
       <p role="alert" *ngIf="validationError || saveError">{{ validationError || saveError }}</p>
       <p role="alert" *ngIf="form.touched && form.invalid">Complete the highlighted fields. Use whole minutes and up to two decimal places for hours and leave.</p>
       <footer>

@@ -1,5 +1,5 @@
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { CookieService } from 'ngx-cookie-service';
 import { of } from 'rxjs';
@@ -8,6 +8,7 @@ import { UserMonthlyPayrollComponent } from './user-monthly-payroll.component';
 
 describe('UserMonthlyPayrollComponent', () => {
   let component: UserMonthlyPayrollComponent;
+  let fixture: ComponentFixture<UserMonthlyPayrollComponent>;
   let http: HttpTestingController;
   const user = { id: 7, firstName: 'Asha', roleType: 'ADMIN', status: 'ACTIVE', superadminId: '42' };
   const lookup = () => http.expectOne(req => req.url.endsWith('getUserMonthlyPayroll'));
@@ -18,14 +19,14 @@ describe('UserMonthlyPayrollComponent', () => {
       providers: [
         { provide: CookieService, useValue: { get: (key: string) => key === 'roleType' ? 'SUPERADMIN' : '42' } },
         { provide: UserManagementService, useValue: {
-          getUserListToGetDataForCall: () => of({ responseCode: 200, listPayload: [
+          getUserBySuperadminId: () => of({ responseCode: 200, listPayload: [
             user, { ...user, id: 8 }, { ...user, id: 9, superadminId: '99' }, { ...user, status: 'INACTIVE' }
           ] })
         } }
       ]
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
-    const fixture = TestBed.createComponent(UserMonthlyPayrollComponent);
+    fixture = TestBed.createComponent(UserMonthlyPayrollComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
@@ -69,6 +70,30 @@ describe('UserMonthlyPayrollComponent', () => {
     expect(component.selected?.netSalary).toBe(25200);
     component.form.patchValue(totals);
     component.addUserMonthlyPayroll();
+  });
+
+  it('calculates from attendance on click and displays leave and the transferable amount before generation', () => {
+    lookup().flush({ responseCode: 204 });
+    component.openNew();
+    component.selectPeriod(2024, 4);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('dialog form button[type="submit"]');
+    expect(button.textContent).toContain('Calculate from attendance');
+    button.click();
+    const preview = http.expectOne(req => req.url.endsWith('previewMonthlyPayroll'));
+    expect(preview.request.body.payload.useAttendanceSummary).toBeTrue();
+    preview.flush({ responseCode: 200, payload: {
+      workingDays: 25, presentDays: 22, absentDays: 3, paidLeaveDays: 2, autoAppliedLeaveDays: 2,
+      paidLeavePerMonth: 2, unpaidDays: 1, monthlySalary: 25000, attendanceDeduction: 1000, netSalary: 24000
+    } });
+    fixture.detectChanges();
+    const result = fixture.nativeElement.querySelector('.preview').textContent;
+    expect(result).toContain('Transferable amount');
+    expect(result).toContain('24,000.00');
+    expect(result).toContain('Automatically covered');
+    expect(result).toContain('Deductible days');
+    expect(button.textContent).toContain('Generate Payroll');
+    http.expectNone(req => req.url.endsWith('addUserMonthlyPayroll'));
   });
 
   it('previews automatic attendance without sending manual totals and invalidates stale previews', () => {

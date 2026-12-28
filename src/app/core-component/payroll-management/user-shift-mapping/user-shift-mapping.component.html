@@ -24,6 +24,8 @@
       <div class="payroll-actions" *ngIf="!loadingUsers && !usersError">
         <span class="payroll-count"><strong>{{ employees.length }}</strong> Users</span>
         <span class="payroll-count"><strong>{{ history.length }}</strong> Assignments</span>
+        <button type="button" class="payroll-action" aria-label="Refresh users" title="Refresh users"
+          [disabled]="saving" (click)="loadEmployees()"><i class="feather icon-refresh-cw" aria-hidden="true"></i></button>
       </div>
     </div>
     <p *ngIf="assignmentNotice" class="notice" role="status">{{ assignmentNotice }}</p>

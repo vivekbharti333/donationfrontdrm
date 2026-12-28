@@ -78,7 +78,7 @@ export class MarkUserAttendanceComponent implements OnInit, OnDestroy {
     if (!this.canSelectUser) return;
     this.userListState = 'loading';
     const organization = this.cookies.get('superadminId');
-    this.userManagement.getUserDetailsList().pipe(
+    this.userManagement.getUserBySuperadminId().pipe(
       timeout(15000),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({

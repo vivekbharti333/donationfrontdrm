@@ -1,18 +1,21 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, formatDate } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CookieService } from 'ngx-cookie-service';
 import { DropdownModule } from 'primeng/dropdown';
 import { DialogModule } from 'primeng/dialog';
-import { catchError, from, mergeMap, map, of, Subscription } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { Constant } from 'src/app/core/constant/constants';
 import { UserManagementService } from '../../user-management/user-management.service';
-import { Adjustment, SalaryDetails, UserSalaryDetailsService } from './user-salary-details.service';
+import { userImageSource } from '../../user-management/user-image';
+import { Adjustment, SalaryDetails, SalaryListRow, UserSalaryDetailsService } from './user-salary-details.service';
 
 interface Employee {
   id: number;
   firstName: string;
+  userPicture?: string;
+  service?: string;
   lastName: string;
   loginId: string;
   roleType: string;
@@ -20,7 +23,7 @@ interface Employee {
   status: string;
 }
 
-type EmployeeOption = Pick<Employee, 'id' | 'roleType' | 'loginId'> & { name: string; label: string };
+type EmployeeOption = Pick<Employee, 'id' | 'roleType' | 'loginId'> & { name: string; label: string; photo: string };
 
 @Component({
   selector: 'app-user-salary-details',
@@ -72,7 +75,7 @@ export class UserSalaryDetailsComponent implements OnInit {
     }
     this.loadingUsers = true;
     this.usersError = '';
-    this.users.getUserListToGetDataForCall().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.users.getUserBySuperadminId().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         this.loadingUsers = false;
         if (+response.responseCode === 204) return;
@@ -84,7 +87,8 @@ export class UserSalaryDetailsComponent implements OnInit {
           .filter((user: Employee) => user.status === 'ACTIVE' && String(user.superadminId) === owner && user.id > 0)
           .map((user: Employee) => {
             const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.loginId;
-            return { id: user.id, loginId: user.loginId, roleType: user.roleType, name, label: name + ' - ' + user.loginId };
+            const photo = userImageSource(user.userPicture, owner, user.service || this.users.loginUser?.service);
+            return { id: user.id, loginId: user.loginId, roleType: user.roleType, name, photo, label: name + ' - ' + user.loginId };
           });
         this.showPage(0);
       },
@@ -137,6 +141,11 @@ export class UserSalaryDetailsComponent implements OnInit {
   }
 
   history: SalaryDetails[] = [];
+  // SalaryHelper.history returns newest first, including deactivated periods.
+  get latestPeriod(): SalaryDetails | undefined {
+    return this.history[0];
+  }
+
   editing?: SalaryDetails;
 
   edit(row?: SalaryDetails): void {
@@ -169,24 +178,40 @@ export class UserSalaryDetailsComponent implements OnInit {
   readonly size = 10;
   filtered: EmployeeOption[] = [];
   rows: EmployeeOption[] = [];
-  rates: Record<number, SalaryDetails | null | 'error' | undefined> = {};
+  rates: Record<number, (SalaryListRow & { scheduled: boolean }) | null | 'error' | undefined> = {};
   private pageRequest?: Subscription;
 
+  today = '';
+
   showPage(page: number): void {
+    // Match the payroll service's Asia/Kolkata business date.
+    this.today = formatDate(new Date(), 'yyyy-MM-dd', 'en-US', '+0530');
     this.pageRequest?.unsubscribe();
     this.page = page;
     const query = this.search.trim().toLowerCase();
     this.filtered = this.employees.filter(e => e.label.toLowerCase().includes(query));
     this.rows = this.filtered.slice(page * this.size, (page + 1) * this.size);
     this.rates = {};
-    this.pageRequest = from(this.rows).pipe(
-      mergeMap(e => this.salaries.getUserSalaryDetails(e.id).pipe(
-        map(r => ({ id: e.id, rate: +r.responseCode === 204 ? null :
-          +r.responseCode === 200 && r.payload ? r.payload : 'error' as const })),
-        catchError(() => of({ id: e.id, rate: 'error' as const }))
-      ), 3),
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe(({ id, rate }) => this.rates[id] = rate);
+    if (!this.rows.length) return;
+    const ids = this.rows.map(row => row.id);
+    const markFailed = () => ids.forEach(id => this.rates[id] = 'error');
+    this.pageRequest = this.salaries.getUserSalaryList(ids)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: response => {
+          const rows = +response.responseCode === 204 ? [] : response.listPayload;
+          if (![200, 204].includes(+response.responseCode) || !Array.isArray(rows)) {
+            markFailed();
+            return;
+          }
+          const byUser = new Map(rows.map(row => [Number(row.userId), row]));
+          for (const id of ids) {
+            const rate = byUser.get(Number(id));
+            this.rates[id] = rate ? { ...rate, scheduled: rate.effectiveFrom > this.today } : null;
+          }
+        },
+        error: markFailed
+      });
   }
 
   open(employee: EmployeeOption | null): void {
@@ -221,9 +246,13 @@ export class UserSalaryDetailsComponent implements OnInit {
           if (+response.responseCode === 204) return;
           if (+response.responseCode === 200 && Array.isArray(response.listPayload)) {
             this.history = response.listPayload;
-            this.current = this.history.filter(r => r.status === 'ACTIVE')
-              .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
-            this.resetDraft();
+            const active = this.history.filter(row => row.status === 'ACTIVE');
+            this.current = active[0];
+            // History is newest first. Match the salary list's current or nearest upcoming period.
+            const current = active.find(row => row.effectiveFrom <= this.today &&
+              (!row.effectiveTo || row.effectiveTo >= this.today));
+            const selected = current ?? active.reverse().find(row => row.effectiveFrom > this.today);
+            this.edit(selected?.id ? selected : undefined);
           } else {
             this.lookupError = response.responseMessage || 'Unable to load salary.';
           }
@@ -248,12 +277,14 @@ export class UserSalaryDetailsComponent implements OnInit {
     if (!effectiveFrom) return '';
     if (effectiveTo && effectiveTo < effectiveFrom) return 'End date must be on or after the start date.';
     if (this.editing) {
-      const overlap = this.history.some(r => r.id !== this.editing?.id && r.status === 'ACTIVE' &&
+      const overlap = this.history.some(r => r.id !== this.editing?.id &&
         (!effectiveTo || r.effectiveFrom <= effectiveTo) && (!r.effectiveTo || effectiveFrom <= r.effectiveTo));
-      return overlap ? 'This period overlaps another active salary.' : '';
+      return overlap ? 'These dates overlap another salary period. Deactivated periods still count.' : '';
     }
-    if (this.current && effectiveFrom <= (this.current.effectiveTo || this.current.effectiveFrom)) {
-      return 'Choose a start date after ' + (this.current.effectiveTo || this.current.effectiveFrom) + '.';
+    const latest = this.latestPeriod;
+    const boundary = latest?.effectiveTo || latest?.effectiveFrom;
+    if (boundary && effectiveFrom <= boundary) {
+      return 'Choose a start date after ' + boundary + '.';
     }
     return '';
   }
