@@ -26,7 +26,7 @@
     </div>
   </section>
 
-  <!-- Enrollment / Attendance / Events -->
+  <!-- Enrollment / Attendance / Grade and section -->
   <section class="dash-grid middle-grid">
     <div class="dash-card">
       <div class="card-head">
@@ -105,25 +105,94 @@
       </div>
     </div>
 
-    <div class="dash-card">
+    <div class="dash-card section-attendance" [attr.aria-busy]="attendanceLoading">
       <div class="card-head">
-        <h4><i class="feather icon-calendar"></i> Upcoming Events</h4>
-        <a class="view-all" href="javascript:void(0);">View All</a>
+        <h4 id="section-attendance-title"><i class="feather icon-users" aria-hidden="true"></i>Attendance by Class &amp; Section</h4>
+        <span>Today</span>
       </div>
-      <div class="card-body event-list">
-        <div class="event-item" *ngFor="let event of events">
-          <div class="event-date" [ngClass]="event.tone">
-            <strong>{{ event.day }}</strong>
-            <small>{{ event.month }}</small>
-          </div>
-          <div class="event-info">
-            <strong>{{ event.title }}</strong>
-            <small><i class="feather icon-clock"></i>{{ event.time }}</small>
-            <small><i class="feather icon-map-pin"></i>{{ event.venue }}</small>
-          </div>
-          <i class="feather icon-chevron-right event-arrow"></i>
+      <p *ngIf="attendanceLoading" role="status">Loading attendance...</p>
+      <p *ngIf="attendanceError" role="alert">
+        Could not load attendance.
+        <button type="button" class="btn btn-light btn-sm" (click)="loadAttendanceOverview()">Retry</button>
+      </p>
+      <ng-container *ngIf="attendanceOverview as overview">
+        <p *ngIf="!overview.sections">Grade and section counts unavailable.</p>
+        <p *ngIf="overview.sections?.length === 0">No enrolled grades or sections for this academic year.</p>
+        <div class="section-scroll" *ngIf="overview.sections?.length">
+          <table aria-labelledby="section-attendance-title">
+            <thead>
+              <tr><th scope="col">Class</th><th scope="col">Present</th><th scope="col">Absent</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of overview.sections">
+                <th scope="row">{{ row.grade && row.section ? row.grade + '-' + row.section : row.grade || row.section || '—' }}</th>
+                <td class="present-count">{{ row.present | number }}</td>
+                <td class="absent-count">{{ row.absent | number }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </ng-container>
+    </div>
+  </section>
+
+  <section *ngIf="isSuperAdmin" class="dash-card user-punches" aria-labelledby="user-punches-title"
+           [attr.aria-busy]="punchesLoading">
+    <div class="card-head">
+      <h4 id="user-punches-title"><i class="feather icon-clock" aria-hidden="true"></i>Staff Attendance</h4>
+      <div class="punch-days" role="group" aria-label="Attendance day">
+        <button type="button" [attr.aria-pressed]="punchDay === 'Today'" (click)="loadUserPunches('Today')">Today</button>
+        <button type="button" [attr.aria-pressed]="punchDay === 'Yesterday'" (click)="loadUserPunches('Yesterday')">Yesterday</button>
+      </div>
+      <button type="button" class="punch-refresh" (click)="loadUserPunches()" [disabled]="punchesLoading">
+        <i class="feather icon-refresh-cw" aria-hidden="true"></i> {{ punchesError ? 'Retry' : 'Refresh' }}
+      </button>
+    </div>
+    <div class="punch-state" *ngIf="punchesLoading || punchesError || !userPunches.length">
+      <p *ngIf="punchesLoading" role="status">Loading staff attendance…</p>
+      <p *ngIf="punchesError" role="alert">Couldn’t load staff attendance. Select Retry to try again.</p>
+      <p *ngIf="!punchesLoading && !punchesError">No active staff found.</p>
+    </div>
+    <div class="punch-layout" *ngIf="!punchesLoading && !punchesError && userPunches.length">
+      <div class="punch-list">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Staff punch times">
+          <table class="staff-table" aria-labelledby="user-punches-title">
+            <thead><tr><th scope="col">Staff name</th><th scope="col">Punch in</th><th scope="col">Punch out</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let user of userPunches">
+                <th scope="row">
+                  <span class="staff-identity">
+                    <span class="staff-avatar" aria-hidden="true">
+                      <img *ngIf="staffPhotos.get(user.loginId) as photo; else staffInitial"
+                           [src]="photo" alt="" loading="lazy" (error)="staffPhotos.delete(user.loginId)">
+                      <ng-template #staffInitial>{{ user.name && user.name !== user.loginId ? user.name.trim().charAt(0) : '?' }}</ng-template>
+                    </span>
+                    <span>{{ user.name && user.name !== user.loginId ? user.name : 'Name unavailable' }}</span>
+                  </span>
+                </th>
+                <td><span [class.time-in]="user.punchInTime">{{ user.punchInTime || 'Not marked' }}</span></td>
+                <td><span [class.time-out]="user.punchOutTime"
+                          [class.pending]="user.punchInTime && !user.punchOutTime && punchDay === 'Today'">{{ user.punchOutTime || (user.punchInTime ? (punchDay === 'Today' ? 'Pending' : 'Not marked') : '—') }}</span></td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
+      <section class="punch-chart" aria-label="Staff attendance by status">
+        <h5>Attendance breakdown <span>{{ userPunches.length }} staff</span></h5>
+          <div class="punch-bar" *ngFor="let bar of punchBars">
+            <span><i aria-hidden="true" [style.background-color]="attendanceColor(bar.label)"></i>{{ bar.label }}</span>
+            <div class="bar-track" aria-hidden="true">
+              <div [style.background-color]="attendanceColor(bar.label)"
+                   [style.width.%]="100 * bar.count / userPunches.length"></div>
+            </div>
+            <strong>{{ bar.count }}</strong>
+          </div>
+          <small *ngIf="unclassifiedPunches || offDutyUsers">
+            <span *ngIf="unclassifiedPunches">Awaiting status <b>{{ unclassifiedPunches }}</b></span>
+            <span *ngIf="offDutyUsers">Off duty <b>{{ offDutyUsers }}</b></span>
+          </small>
+      </section>
     </div>
   </section>
 
@@ -186,4 +255,31 @@
       </div>
     </div>
   </section>
+
+  <section class="dash-grid middle-grid">
+    <ng-container *ngTemplateOutlet="upcomingEventsCard"></ng-container>
+  </section>
+
+  <ng-template #upcomingEventsCard>
+    <div class="dash-card">
+      <div class="card-head">
+        <h4><i class="feather icon-calendar"></i> Upcoming Events</h4>
+        <a class="view-all" href="javascript:void(0);">View All</a>
+      </div>
+      <div class="card-body event-list">
+        <div class="event-item" *ngFor="let event of events">
+          <div class="event-date" [ngClass]="event.tone">
+            <strong>{{ event.day }}</strong>
+            <small>{{ event.month }}</small>
+          </div>
+          <div class="event-info">
+            <strong>{{ event.title }}</strong>
+            <small><i class="feather icon-clock"></i>{{ event.time }}</small>
+            <small><i class="feather icon-map-pin"></i>{{ event.venue }}</small>
+          </div>
+          <i class="feather icon-chevron-right event-arrow"></i>
+        </div>
+      </div>
+    </div>
+  </ng-template>
 </div>

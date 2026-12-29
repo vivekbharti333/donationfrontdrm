@@ -1,6 +1,6 @@
 import { Injectable, OnInit } from '@angular/core';
 import { Observable } from 'rxjs';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Constant } from 'src/app/core/constant/constants';
 import { CookieService } from 'ngx-cookie-service';
 // import { UserDetails, UserDetailsRequest } from '../interface/user-management';
@@ -34,7 +34,7 @@ export class UserManagementService {
     return  this.http.post<any>(Constant.Site_Url+"doLogin",request);
   }
 
-  getUserBySuperadminId(): Observable<any> {
+  getUserBySuperadminId(context?: HttpContext): Observable<any> {
     const loginId = this.cookieService.get('loginId');
     const payload = {
       requestedFor: 'OPTION',
@@ -44,7 +44,7 @@ export class UserManagementService {
       token: this.cookieService.get('token'),
       superadminId: this.cookieService.get('superadminId')
     };
-    return this.http.post(Constant.Site_Url + 'getUserBySuperadminId', { payload });
+    return this.http.post(Constant.Site_Url + 'getUserBySuperadminId', { payload }, { context });
   }
 
   getUserDetailsList(): Observable<any> {

@@ -1,12 +1,18 @@
 import { of, Subject, throwError } from 'rxjs';
 import { SchoolDashboardComponent } from './school-dashboard.component';
 
+function createDashboard(service: any) {
+  return new SchoolDashboardComponent(
+    { get: () => '' } as any, {} as any, { getLoginUser: () => ({}) } as any, service
+  );
+}
+
 describe('School dashboard enrollment', () => {
   let component: SchoolDashboardComponent;
   let service: any;
   beforeEach(() => {
     service = jasmine.createSpyObj('dashboard', ['getSchoolStudentEnrollment', 'getSchoolAttendanceOverview']);
-    component = new SchoolDashboardComponent({ getLoginUser: () => ({}) } as any, service);
+    component = createDashboard(service);
   });
   afterEach(() => component.ngOnDestroy());
 
@@ -107,7 +113,7 @@ describe('School dashboard rendering safety', () => {
       getSchoolAttendanceOverview: () => of({ responseCode: 500 }),
       getSchoolStudentEnrollment: () => of({ responseCode: 500 }),
     };
-    const component = new SchoolDashboardComponent({ getLoginUser: () => ({}) } as any, service as any);
+    const component = createDashboard(service);
     component.ngOnInit();
     const metrics = component.metrics;
     expect(component.metrics).toBe(metrics);
@@ -120,7 +126,7 @@ describe('School dashboard rendering safety', () => {
   for (const row of [null, { className: null, studentCount: 2 }, { className: 'Class 1', studentCount: 'invalid' }, { className: 'Class 1', studentCount: Infinity }, { className: 'Class 1', studentCount: -1 }]) {
     it('rejects malformed enrollment data before chart rendering: ' + JSON.stringify(row), () => {
       const service = { getSchoolStudentEnrollment: () => of({ responseCode: 200, payload: { classes: [row] } }) };
-      const component = new SchoolDashboardComponent({ getLoginUser: () => ({}) } as any, service as any);
+      const component = createDashboard(service);
       component.loadEnrollment();
       expect(component.enrollmentLoading).toBeFalse();
       expect(component.enrollmentError).not.toBe('');

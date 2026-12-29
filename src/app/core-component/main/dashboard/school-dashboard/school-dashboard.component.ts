@@ -1,7 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { SchoolDashboardService, SchoolDashboardSummary, SchoolAttendanceOverview } from './school-dashboard.service';
+import { HttpContext } from '@angular/common/http';
+import { SKIP_GLOBAL_SPINNER } from 'src/app/core/interceptor/spinner/spinner-context';
+import { UserManagementService } from '../../../user-management/user-management.service';
+import { userImageSource } from '../../../user-management/user-image';
+import { SchoolDashboardService, SchoolDashboardSummary, SchoolAttendanceOverview, SchoolUserPunch } from './school-dashboard.service';
 import {
   ApexAxisChartSeries,
   ApexChart,
@@ -122,13 +126,81 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     if (!this.isSuperAdmin) return '00';
     return value == null ? '-' : new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(value));
   }
-  ngOnInit(): void { this.loadDashboard(); }
+  userPunches: SchoolUserPunch[] = [];
+  punchBars: { label: string; count: number }[] = [];
+  unclassifiedPunches = 0;
+  offDutyUsers = 0;
+
+  private updatePunchBars(): void {
+    const users = new Map(this.userPunches.map(user => [user.loginId, user.attendanceCategory]));
+    const categories = Array.from(users.values());
+    this.punchBars = ['Present', 'Absent', 'Late', 'Half Day', 'Leave'].map(label => ({
+      label, count: categories.filter(category => category === label).length,
+    }));
+    this.offDutyUsers = categories.filter(category => category === 'Off').length;
+    this.unclassifiedPunches = users.size - this.offDutyUsers - this.punchBars.reduce((sum, bar) => sum + bar.count, 0);
+  }
+  punchDay: 'Today' | 'Yesterday' = 'Today';
+  punchesLoading = false;
+  punchesError = false;
+  private punchesRequest?: Subscription;
+
+  loadUserPunches(day = this.punchDay): void {
+    if (!this.isSuperAdmin) return;
+    this.punchesRequest?.unsubscribe();
+    this.punchDay = day;
+    this.punchesLoading = true;
+    this.punchesError = false;
+    this.userPunches = [];
+    this.updatePunchBars();
+    this.punchesRequest = this.dashboardService.getSchoolUserAttendance(day).subscribe({
+      next: response => {
+        this.punchesLoading = false;
+        if (Number(response?.responseCode) === 204) return;
+        if (Number(response?.responseCode) !== 200 || !Array.isArray(response.listPayload)) {
+          this.punchesError = true;
+          return;
+        }
+        this.userPunches = response.listPayload;
+        this.updatePunchBars();
+      },
+      error: () => {
+        this.punchesLoading = false;
+        this.punchesError = true;
+      },
+    });
+  }
+
+  readonly staffPhotos = new Map<string, string>();
+  private photosRequest?: Subscription;
+
+  ngOnInit(): void {
+    this.loadDashboard();
+    if (!this.isSuperAdmin) return;
+    const owner = this.cookies.get('superadminId');
+    if (!owner) return;
+    const context = new HttpContext().set(SKIP_GLOBAL_SPINNER, true);
+    this.photosRequest = this.users.getUserBySuperadminId(context).subscribe({
+      next: response => {
+        if (Number(response?.responseCode) !== 200 || !Array.isArray(response.listPayload)) return;
+        for (const staff of response.listPayload) {
+          if (!staff?.loginId || String(staff.superadminId) !== owner) continue;
+          const photo = userImageSource(staff.userPicture, owner, staff.service || 'SCHOOL');
+          if (photo) this.staffPhotos.set(String(staff.loginId), photo);
+        }
+      },
+      error: () => { /* Keep initials when the staff directory is unavailable. */ },
+    });
+  }
   ngOnDestroy(): void {
+    this.photosRequest?.unsubscribe();
+    this.punchesRequest?.unsubscribe();
     this.attendanceRequest?.unsubscribe();
     this.dashboardRequest?.unsubscribe();
     this.enrollmentRequest?.unsubscribe();
   }
   loadDashboard(): void {
+    this.loadUserPunches();
     this.loadAttendanceOverview();
     this.loadEnrollment();
     this.dashboardRequest?.unsubscribe();
@@ -170,7 +242,12 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
           this.attendanceError = 'Could not load attendance overview.';
           return;
         }
-        this.attendanceOverview = data;
+        const order = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+        this.attendanceOverview = {
+          ...data,
+          sections: data.sections?.slice().sort((a, b) =>
+            order.compare(a.grade ?? '', b.grade ?? '') || order.compare(a.section ?? '', b.section ?? '')),
+        };
         this.attendanceEmpty = counts.every(count => count === 0);
         this.attendanceChart = { ...this.attendanceChart, series: counts };
       },
@@ -265,7 +342,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   readonly isSuperAdmin: boolean;
 
   constructor(
-    cookies: CookieService,
+    private cookies: CookieService,
+    private users: UserManagementService,
     private authentication: AuthenticationService, 
     private dashboardService: SchoolDashboardService) 
     {

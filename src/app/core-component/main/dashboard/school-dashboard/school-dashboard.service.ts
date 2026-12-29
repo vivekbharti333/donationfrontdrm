@@ -6,6 +6,14 @@ import { SKIP_GLOBAL_SPINNER } from 'src/app/core/interceptor/spinner/spinner-co
 import { AuthenticationService } from 'src/app/auth/authentication.service';
 import { Constant } from 'src/app/core/constant/constants';
 
+export interface SchoolUserPunch {
+  attendanceCategory?: 'Present' | 'Absent' | 'Late' | 'Half Day' | 'Leave' | 'Off' | 'Pending';
+  loginId: string;
+  name: string;
+  punchInTime: string | null;
+  punchOutTime: string | null;
+}
+
 export interface SchoolDashboardFilters {
   academicYear?: string;
   fromDate?: string;
@@ -32,6 +40,7 @@ export interface SchoolEnrollment {
 }
 
 export interface SchoolAttendanceOverview {
+  sections?: { grade: string | null; section: string | null; present: number; absent: number }[];
   attendanceDate: string;
   timeZone: string;
   present: number;
@@ -48,6 +57,11 @@ export class SchoolDashboardService {
     private authentication: AuthenticationService,
     private cookies: CookieService,
   ) {}
+
+  getSchoolUserAttendance(day: 'Today' | 'Yesterday' = 'Today'): Observable<{ responseCode: number; listPayload?: SchoolUserPunch[] }> {
+    const endpoint = day === 'Yesterday' ? 'getSchoolUserAttendance/yesterday' : 'getSchoolUserAttendance';
+    return this.post(endpoint, { superadminId: this.superadminId });
+  }
 
   getSchoolDashboard(): Observable<{ responseCode: number; responseMessage: string; payload?: SchoolDashboardSummary }> {
     return this.post('getSchoolDashboard', { superadminId: this.superadminId });
