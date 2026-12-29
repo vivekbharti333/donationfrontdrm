@@ -248,9 +248,7 @@ export class StudentExamResultComponent implements OnInit, OnDestroy {
       const doc = frame.contentDocument;
       if (!doc) throw new Error('Unable to prepare report pages.');
       doc.open();
-      // Match the printable A4 aspect ratio so the card reaches the bottom margin.
-      const reportPageHeight = 960 * 283 / 196;
-      doc.write(`<!doctype html><html><head>${this.reportStyles()}<style>body{background:white}.report-card{width:960px;max-width:none;min-height:${reportPageHeight}px;display:flex;flex-direction:column}.report-card> section,.report-card> table{flex-shrink:0}.report-card .footer-sign{margin-top:auto;padding-top:35px}</style></head><body></body></html>`);
+      doc.write(`<!doctype html><html><head>${this.reportStyles()}</head><body></body></html>`);
       doc.close();
       for (let index = 0; index < results.length; index++) {
         if (this.destroyed) return;
@@ -306,11 +304,140 @@ export class StudentExamResultComponent implements OnInit, OnDestroy {
   private reportHtml(result: any, marks: any[], exam: any, student: any): string {
     const totalMax = Number(result.totalMaximumMarks) || marks.reduce((sum, mark) => sum + (Number(this.schedule(mark.examScheduleId)?.maximumMarks) || 0), 0);
     const totalObtained = Number(result.totalMarksObtained) || marks.reduce((sum, mark) => sum + (Number(mark.marksObtained) || 0), 0);
-    const rows = marks.length ? marks.map((m, i) => `<tr><td class="center">${i + 1}</td><td>${this.escape(this.markSubjectLabel(m))}</td><td class="center">${this.escape(this.numberText(this.schedule(m.examScheduleId)?.maximumMarks))}</td><td class="center">${this.escape(m.attendanceStatus === 'ABSENT' ? 'Absent' : this.numberText(m.marksObtained))}</td><td class="center">${this.escape(this.subjectGrade(m, this.schedule(m.examScheduleId)?.maximumMarks))}</td><td class="center">${this.escape(this.subjectResult(m))}</td><td>${this.escape(m.remarks || '—')}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">No subject marks found.</td></tr>';
+    const rows = marks.map((mark, index) => {
+      const maximum = this.schedule(mark.examScheduleId)?.maximumMarks;
+      const status = this.subjectResult(mark);
+      const score = mark.attendanceStatus === 'ABSENT' ? 'Absent' : this.numberText(mark.marksObtained);
+      return `<tr>
+        <td>${index + 1}</td><td>${this.escape(this.markSubjectLabel(mark))}</td>
+        <td>${this.escape(this.numberText(maximum))}</td><td>${this.escape(score)}</td>
+        <td>${this.escape(this.subjectGrade(mark, maximum))}</td>
+        <td><span class="status ${this.escape(status.toLowerCase())}">${this.escape(status)}</span></td>
+        <td>${this.escape(mark.remarks || '—')}</td>
+      </tr>`;
+    }).join('');
     const photo = this.studentImage(student);
-    return `<main class="report-card">${this.schoolHeaderHtml()}<section class="report-title"><h2>Academic Report Card</h2><p>${this.escape(exam?.examName || this.examName(result.examId))}</p><span>Session: ${this.escape(exam?.academicYear || student?.sessionName || '—')}</span></section><section class="student-panel"><div class="student-details"><table class="detail-table"><tbody>${this.studentDetailRows(student, result)}</tbody></table></div><aside class="photo-card">${photo ? `<img src="${this.escape(photo)}" alt="Student photo">` : '<div class="photo-placeholder">Photo</div>'}</aside></section><table class="marks-table"><thead><tr><th>S. No.</th><th>Subject</th><th>Max. Marks</th><th>Marks Obtained</th><th>Grade</th><th>Status</th><th>Remarks</th></tr></thead><tbody>${rows}<tr class="total-row"><td colspan="2">Total</td><td class="center">${this.escape(this.numberText(totalMax))}</td><td class="center">${this.escape(this.numberText(totalObtained))}</td><td class="center">${this.escape(result.grade || '—')}</td><td class="center">${this.escape(result.resultStatus || '—')}</td><td class="center">-</td></tr></tbody></table><section class="result-line"><div>Percentage: <b>${this.escape(this.numberText(result.percentage))}%</b></div><div>Grade: <b>${this.escape(result.grade || '—')}</b></div><div>Result: <b class="${result.resultStatus === 'FAIL' ? 'fail-text' : 'pass-text'}">${this.escape(result.resultStatus || '—')}</b></div><div>Rank: <b>${this.escape(this.rankLabel(result))}</b></div></section><section class="grading-card"><h3>Grading Scale</h3><table><tbody><tr><th>Grade</th><td>A+</td><td>A</td><td>B+</td><td>B</td><td>C</td><td>D</td></tr><tr><th>Marks Range</th><td>91 - 100</td><td>81 - 90</td><td>71 - 80</td><td>61 - 70</td><td>51 - 60</td><td>Below 50</td></tr></tbody></table></section><section class="footer-sign"><div class="footer-top"><div><b>Date:</b> ${this.escape(this.dateLabel(new Date().toISOString()))}</div><div class="principal-sign">Principal</div></div><div class="motto"><span></span>Education Builds Better Citizens<span></span></div></section></main>`;
+    const resultClass = result.resultStatus === 'PASS' ? 'pass' : result.resultStatus === 'FAIL' ? 'fail' : '';
+    return `<main class="report-card${marks.length > 9 ? ' compact' : ''}">
+      ${this.schoolHeaderHtml()}
+      <section class="report-title">
+        <h2>Academic Report Card</h2>
+        <div><p>${this.escape(exam?.examName || this.examName(result.examId))}</p>
+        <span>Session ${this.escape(exam?.academicYear || student?.sessionName || '—')}</span></div>
+      </section>
+      <section class="student-panel">
+        <div class="student-details"><table class="detail-table"><tbody>${this.studentDetailRows(student, result)}</tbody></table></div>
+        ${photo ? `<aside class="photo-card"><img src="${this.escape(photo)}" alt="Student photo"></aside>` : ''}
+      </section>
+      <table class="marks-table">
+        <colgroup><col style="width:6%"><col style="width:24%"><col style="width:11%"><col style="width:13%">
+          <col style="width:9%"><col style="width:12%"><col style="width:25%"></colgroup>
+        <thead><tr><th>S. No.</th><th>Subject</th><th>Max. Marks</th><th>Marks Obtained</th><th>Grade</th><th>Status</th><th>Remarks</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="7">No subject marks found.</td></tr>'}
+          <tr class="total-row"><td colspan="2">Total</td>
+            <td>${this.escape(this.numberText(totalMax))}</td><td>${this.escape(this.numberText(totalObtained))}</td>
+            <td>${this.escape(result.grade || '—')}</td><td>${this.escape(result.resultStatus || '—')}</td><td></td>
+          </tr>
+        </tbody>
+      </table>
+      <section class="result-line">
+        <div>Percentage<b>${this.escape(this.numberText(result.percentage))}%</b></div>
+        <div>Grade<b>${this.escape(result.grade || '—')}</b></div>
+        <div>Result<b class="${resultClass}">${this.escape(result.resultStatus || '—')}</b></div>
+        <div>Rank<b>${this.escape(this.rankLabel(result))}</b></div>
+      </section>
+      <section class="grading-card">
+        <h3>Grading Scale</h3>
+        <table><tbody>
+          <tr><th>Grade</th><td>A+</td><td>A</td><td>B+</td><td>B</td><td>C</td><td>D</td></tr>
+          <tr><th>Marks (%)</th><td>91–100</td><td>81 to &lt;91</td><td>71 to &lt;81</td><td>61 to &lt;71</td><td>51 to &lt;61</td><td>Below 51</td></tr>
+        </tbody></table>
+      </section>
+      <section class="footer-sign">
+        <div class="footer-top"><div><b>Date</b> &nbsp; ${this.escape(this.dateLabel(new Date().toISOString()))}</div>
+        <div class="principal-sign">Principal</div></div>
+        <div class="motto"><span></span>Education Builds Better Citizens<span></span></div>
+      </section>
+    </main>`;
   }
-  private reportStyles(): string { return `<style>@page{size:A4 portrait;margin:7mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:#eef6ff;font-family:Arial,sans-serif;margin:0;color:#071a3d}.report-card{background:radial-gradient(circle at top left,#f8fdff 0,#fff 42%,#f7fbff 100%);border:1px solid #a8c8e8;margin:0 auto;max-width:960px;min-height:calc(100vh - 20px);padding:18px 24px 58px;position:relative}.school-head{align-items:center;border-bottom:3px solid #0b4f87;display:flex;flex-direction:row;gap:14px;padding-bottom:9px}.school-logo{height:88px;object-fit:contain;width:88px}.school-info{flex:1;min-width:0;text-align:center}.school-info h1{color:#073b78;font-size:27px;font-weight:700;letter-spacing:.3px;margin:0 0 4px;text-transform:uppercase}.school-info p{color:#1b2f4a;font-size:11px;line-height:1.25;margin:2px 0}.school-info .school-address{font-size:12px;line-height:1.3;margin:2px auto;max-width:540px;white-space:pre-line;overflow-wrap:anywhere}.school-info .school-phone{color:#073b78;font-style:normal;font-size:12px;line-height:1.3;margin:2px 0;font-weight:600}.school-phone span{display:inline-block}.school-info .school-identifiers{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 6px;font-size:11px;line-height:1.3;margin:2px 0;overflow-wrap:anywhere}.school-info .school-thanks{color:#073b78;font-size:11px;font-style:italic;line-height:1.3;margin:2px 0 0}.school-info .school-contacts{font-size:11px;line-height:1.5;overflow-wrap:anywhere}.school-values{border-left:1px solid #9cbadc;border-top:0;color:#0b4f87;font-size:10px;font-weight:700;line-height:1.55;padding-left:14px;text-transform:uppercase;width:112px}.report-title{text-align:center;margin:7px 0}.report-title h2{color:#073b78;font-size:24px;font-weight:500;letter-spacing:1px;margin:0;text-transform:uppercase}.report-title p{font-size:13px;font-weight:700;margin:3px 0;color:#071a3d}.report-title span{background:#d8ebfb;border-radius:7px;color:#071a3d;display:inline-block;font-size:13px;font-weight:700;padding:4px 28px}.student-panel{border:1px solid #98c4ec;border-radius:8px;display:grid;grid-template-columns:1fr 160px;margin:8px 0 10px;overflow:hidden}.student-details{padding:0}.detail-table{border-collapse:collapse;margin:0;width:100%}.detail-table td{border-bottom:1px solid #c7ddf2;color:#06152d;font-size:12px;padding:5px 8px}.detail-table tr:last-child td{border-bottom:0}.detail-table .label{width:150px}.detail-table .colon{width:18px;text-align:center}.detail-table .value{font-weight:600}.photo-card{align-items:center;border-left:1px solid #c7ddf2;border-top:0;display:flex;flex-direction:column;justify-content:center;padding:7px;text-align:center}.photo-card img,.photo-placeholder{background:#fff;border-radius:6px;height:118px;max-width:100%;object-fit:contain;width:136px}.photo-placeholder{align-items:center;background:#eef2f7;color:#98a2b3;display:flex;justify-content:center}.photo-card strong{font-size:12px;margin-top:5px}.photo-card span{font-size:10px}.marks-table{border-collapse:collapse;margin:9px 0 0;width:100%}.marks-table th{background:linear-gradient(#2b7fbb,#07518a);border:1px solid #80b2dd;color:#fff;font-size:12px;padding:7px;text-align:center}.marks-table td{border:1px solid #acd0ee;font-size:12px;padding:6px 8px}.marks-table .total-row td{background:#dff1ff;color:#071a3d;font-weight:800;text-align:center}.center{text-align:center}.empty{text-align:center;color:#667085}.result-line{border:1px solid #98c4ec;border-top:0;border-radius:0 0 8px 8px;display:grid;font-size:15px;font-weight:700;grid-template-columns:1fr 1fr 1fr 1fr;margin-bottom:10px;padding:9px 18px}.result-line div:nth-child(2),.result-line div:nth-child(3){text-align:center}.result-line div:last-child{text-align:right}.pass-text{color:#07831b!important}.fail-text{color:#dc3545!important}.two-column{display:grid;gap:10px;grid-template-columns:1.25fr .75fr;margin-bottom:10px}.mini-card,.grading-card{border:1px solid #98c4ec;border-radius:8px;overflow:hidden}.mini-card h3,.grading-card h3{background:linear-gradient(#2b7fbb,#07518a);color:#fff;font-size:13px;margin:0;padding:6px 12px}.mini-card p{font-size:12px;line-height:1.35;margin:0;padding:9px 12px}.grading-card table{border-collapse:collapse;margin:0;width:100%}.grading-card th,.grading-card td{border:1px solid #acd0ee;font-size:11px;padding:5px;text-align:center}.grading-card th{background:#f4f9ff;color:#071a3d;width:110px}.footer-sign{font-size:12px;margin-top:85px;padding:15px 4px 5px}.footer-top{align-items:flex-end;display:flex;justify-content:space-between;padding:0 0 5px}.motto{align-items:center;bottom:22px;color:#0b4f87;display:flex;font-family:Georgia,serif;font-style:italic;gap:16px;justify-content:center;left:24px;position:absolute;right:24px;text-align:center}.motto span{background:#0b4f87;height:1px;width:110px}.principal-sign{border-top:1px solid #071a3d;font-weight:700;padding-top:6px;text-align:center;width:150px}@media print{body{background:#eef6ff!important}.report-card{max-width:960px!important;min-height:calc(100vh - 20px)!important;padding-bottom:58px!important;position:relative!important}.school-head{flex-direction:row!important;text-align:initial!important}.school-values{border-left:1px solid #9cbadc!important;border-top:0!important;padding:0 0 0 14px!important;width:112px!important}.student-panel{grid-template-columns:1fr 160px!important}.two-column{grid-template-columns:1.25fr .75fr!important}.result-line{grid-template-columns:1fr 1fr 1fr 1fr!important}.footer-top{display:flex!important;justify-content:space-between!important;padding-bottom:5px!important}.footer-sign{margin-top:85px!important;padding-top:15px!important;padding-bottom:5px!important}.photo-card{border-left:1px solid #c7ddf2!important;border-top:0!important}.result-line div:nth-child(2),.result-line div:nth-child(3){text-align:center!important}.result-line div:last-child{text-align:right!important}}@media screen and (max-width:760px){.report-card{padding:16px}.school-head{flex-direction:column;text-align:center}.school-values{border-left:0;border-top:1px solid #9cbadc;padding:10px 0 0;width:auto}.student-panel,.two-column,.result-line{grid-template-columns:1fr}.footer-top{align-items:flex-start;flex-direction:column;gap:5px}.motto{bottom:18px;left:16px;right:16px}.motto span{width:46px}.photo-card{border-left:0;border-top:1px solid #c7ddf2}.result-line div,.result-line div:last-child{text-align:left}}</style>`; }
+  private reportStyles(): string {
+    return `<style>
+      @page { size: A4 portrait; margin: 7mm; }
+      * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { margin: 0; background: #e9eef4; color: #182f4c; font: 14px/1.35 Arial, sans-serif; }
+      h1,h2,h3,p { margin: 0; }
+      .report-card {
+        display: flex; flex-direction: column; margin: 0 auto; max-width: 960px; min-height: 1385px;
+        padding: 26px 30px 16px; border: 1px solid #afbecd; border-top: 7px solid #162f50;
+        background: white; overflow-wrap: anywhere;
+      }
+      .report-card > * { flex-shrink: 0; }
+      .school-head,.student-panel,.report-title,.footer-top,.result-line,.motto { display: flex; align-items: center; }
+      .school-head { gap: 18px; padding: 0 0 21px; }
+      .school-logo { max-width: 92px; max-height: 94px; }
+      .school-info { flex: 1; min-width: 0; }
+      .school-info h1 { font: bold 29px/1.15 Georgia,serif; color: #142e50; margin-bottom: 6px; }
+      .school-info p { color: #455970; font-size: 12px; margin-top: 3px; }
+      .school-address { white-space: pre-line; }
+      .school-identifiers { display: flex; flex-wrap: wrap; gap: 3px 8px; }
+      .school-thanks { font-style: italic; }
+      .school-values { padding-left: 15px; border-left: 2px solid #cf9c50; color: #80561e; font-size: 10px; line-height: 1.85; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
+      .report-title { background: #162f50; color: white; padding: 15px 20px; border-bottom: 4px solid #d7ac69; gap: 14px; justify-content: space-between; }
+      .report-title h2 { font: bold 24px/1.2 Georgia,serif; }
+      .report-title div { text-align: right; max-width: 55%; }
+      .report-title p { font-size: 16px; font-weight: bold; }
+      .report-title span { font-size: 13px; color: #e2eaf3; }
+      .student-panel { margin: 18px 0 22px; background: #f4f7fa; border: 1px solid #dbe3ec; padding: 11px 17px; gap: 20px; }
+      .student-details { flex: 1; min-width: 0; }
+      table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+      .detail-table td { padding: 2px 0; vertical-align: top; }
+      .detail-table .label { width: 112px; color: #53667c; }
+      .detail-table .colon { width: 12px; color: #8292a4; }
+      .detail-table .value { font-weight: 600; }
+      .detail-table tr:first-child .value { font-size: 18px; line-height: 1.15; }
+      .photo-card { width: 126px; height: 150px; background: white; border: 1px solid #cad6e2; display: flex; align-items: center; justify-content: center; }
+      .photo-card img { max-width: 116px; max-height: 140px; }
+      .marks-table { font-variant-numeric: tabular-nums; }
+      .marks-table th,.marks-table td { padding: 11px 7px; border-bottom: 1px solid #dae2eb; text-align: center; }
+      .marks-table th { background: #244567; color: white; font-size: 13px; }
+      .marks-table th:nth-child(2),.marks-table td:nth-child(2),.marks-table :is(th,td):last-child { text-align: left; }
+      .marks-table tbody tr:nth-child(even) { background: #f5f8fb; }
+      .marks-table td:nth-child(2),.marks-table td:nth-child(4) { font-weight: bold; }
+      .marks-table td:last-child { font-size: 13px; color: #53667c; }
+      .marks-table .total-row td { background: #e1ebf5; font-weight: bold; border-top: 2px solid #9fb3c9; }
+      .status { display: inline-block; padding: 3px 7px; font-size: 12px; font-weight: bold; border-radius: 5px; }
+      .status.pass { background: #e0f3ea; color: #136347; }
+      .status.fail { background: #fce8e7; color: #a22c30; }
+      .status.absent { background: #fff0ce; color: #875014; }
+      .result-line { margin: 20px 0; padding: 15px 0; border: 1px solid #cedae6; border-top: 3px solid #cb994e; }
+      .result-line div { flex: 1; text-align: center; font-size: 11px; font-weight: bold; letter-spacing: 1.3px; text-transform: uppercase; color: #51647a; }
+      .result-line div + div { border-left: 1px solid #cedae6; }
+      .result-line b { display: block; color: #162f50; font-size: 23px; letter-spacing: 0; margin-top: 4px; }
+      .result-line .pass { color: #136347; }
+      .result-line .fail { color: #a22c30; }
+      .grading-card h3 { font-size: 13px; margin-bottom: 7px; }
+      .grading-card td,.grading-card th { border: 1px solid #dbe3ec; padding: 6px 3px; text-align: center; color: #40546b; font-size: 12px; }
+      .grading-card tr:first-child { background: #f1f5f9; font-weight: bold; }
+      .footer-sign { margin-top: auto; padding-top: 58px; }
+      .footer-top { justify-content: space-between; font-size: 13px; }
+      .principal-sign { width: 165px; padding-top: 7px; text-align: center; font-weight: bold; border-top: 1px solid #667b92; }
+      .motto { margin-top: 24px; gap: 16px; color: #80561e; font: italic 15px Georgia,serif; text-align: center; }
+      .motto span { flex: 1; height: 1px; background: #d7ac69; }
+      .compact .marks-table td { padding-block: 4px; }
+      .compact .status { padding-block: 1px; }
+      .compact .student-panel,.compact .result-line { margin-block: 12px; }
+      tr,.student-panel,.result-line,.grading-card,.footer-sign { break-inside: avoid; }
+      @media print {
+        body { background: white; }
+        .report-card { width: 960px; zoom: .77; min-height: 1380px; }
+      }
+      @media screen and (max-width: 760px) {
+        .report-card { padding: 16px; min-width: 650px; min-height: 0; }
+        .marks-table td,.marks-table th { padding: 7px 3px; font-size: 12px; }
+        .school-info h1 { font-size: 24px; }
+      }
+    </style>`;
+  }
   private printScript(): string {
     return `<script>window.onload=function(){var run=function(){window.focus();window.print();};var imgs=Array.prototype.slice.call(document.images||[]);if(!imgs.length){setTimeout(run,250);return;}var pending=imgs.length;var done=function(){pending--;if(pending<=0)setTimeout(run,250);};imgs.forEach(function(img){if(img.complete)done();else{img.onload=done;img.onerror=done;}});};</script>`;
   }

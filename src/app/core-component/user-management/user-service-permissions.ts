@@ -1,3 +1,5 @@
+import { Constant } from '../../core/constant/constants';
+import { parsePermissions } from '../../core/helpers/dashboard-permissions';
 import { userAttendance } from '../payroll-management/attendance/attendance-permissions';
 
 export const payrollPermissions = [
@@ -11,6 +13,12 @@ export const payrollPermissions = [
   { value: 'shift-details', name: 'Shift Details', group: 'Payroll' },
   { value: 'user-shift-mapping', name: 'Shift Assignments', group: 'Payroll' },
 ];
+
+export function assignablePayrollPermissions(isMainAdmin: boolean) {
+  if (isMainAdmin) return payrollPermissions;
+  const granted = parsePermissions(localStorage.getItem('menuPermission'));
+  return payrollPermissions.filter(option => granted.includes(option.value));
+}
 
 const schoolBasePermissions = [
   { value: 'school-dashboard', name: 'School Dashboard', group: 'Dashboard & Users' },
@@ -33,7 +41,7 @@ const studentAttendancePermissions = [
   { value: 'student-attendence-report', name: 'Attendance Reports', group: 'Student Attendance' },
 ];
 
-const schoolPermissions = [...schoolBasePermissions, ...studentAttendancePermissions, ...payrollPermissions];
+const schoolPermissions = [...schoolBasePermissions, ...studentAttendancePermissions];
 
 const donationPermissions = [
   { value: 'donation-dashboard', name: 'Donation Dashboard', group: 'Dashboard & Users' },
@@ -74,36 +82,42 @@ const mainAdminDonationPermissions = [
   ...userAttendanceOptions,
   ...payrollPermissions,
 ];
-const donationUserPermissions = [...donationPermissions, ...payrollPermissions];
 const campaignUserPermissions = [...campaignPermissions, ...payrollPermissions];
 
-export function userPermissionsForService(service: unknown, isMainAdmin = false) {
+// Keep option arrays stable so change detection doesn't reset picker searches.
+export function permissionOptions(roleType: string, editing = false) {
+  const isMainAdmin = roleType === Constant.mainAdmin;
+  const payroll = assignablePayrollPermissions(isMainAdmin);
+  const granted = roleType === Constant.superAdmin
+    ? parsePermissions(localStorage.getItem('menuPermission'), 'SCHOOL')
+    : [];
+  const attendance = userAttendanceOptions.filter(option => granted.includes(option.value));
+  const school = [...schoolPermissions, ...attendance, ...payroll];
+  const donation = [...donationPermissions, ...payroll];
+  const campaign = [...campaignPermissions, ...payroll];
+  return (service: unknown) => {
+    if (isMainAdmin) return mainAdminOptions(service, editing);
+    switch (String(service ?? '').trim().toUpperCase()) {
+      case 'SCHOOL': return school;
+      case 'DONATION': return donation;
+      case 'CAMPAIGN': return campaign;
+      default: return [];
+    }
+  };
+}
+
+function mainAdminOptions(service: unknown, editing: boolean) {
   switch (String(service ?? '').trim().toUpperCase()) {
     case 'SCHOOL':
-      return isMainAdmin ? mainAdminSchoolPermissions : schoolPermissions;
+      return editing ? editSchoolPermissions : mainAdminSchoolPermissions;
     case 'DONATION':
-      return isMainAdmin ? mainAdminDonationPermissions : donationUserPermissions;
+      return mainAdminDonationPermissions;
     case 'CAMPAIGN':
-      return campaignUserPermissions;
+      return editing ? editCampaignPermissions : campaignUserPermissions;
     default:
-      return [];
+      return editing ? automatedReportPermissions : [];
   }
 }
 
 const editSchoolPermissions = [...mainAdminSchoolPermissions, ...automatedReportPermissions];
 const editCampaignPermissions = [...campaignUserPermissions, ...automatedReportPermissions];
-
-export function editUserPermissionsForService(service: unknown, isMainAdmin = false) {
-  if (!isMainAdmin) return userPermissionsForService(service);
-
-  switch (String(service ?? '').trim().toUpperCase()) {
-    case 'SCHOOL':
-      return editSchoolPermissions;
-    case 'CAMPAIGN':
-      return editCampaignPermissions;
-    case 'DONATION':
-      return mainAdminDonationPermissions;
-    default:
-      return automatedReportPermissions;
-  }
-}

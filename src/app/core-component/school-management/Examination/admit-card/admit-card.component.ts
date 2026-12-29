@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { catchError, forkJoin, of, Subject, takeUntil, timeout } from 'rxjs';
@@ -14,6 +14,7 @@ import { AdmitCardFilters, AdmitCardService } from './admit-card.service';
   styleUrl: './admit-card.component.scss'
 })
 export class AdmitCardComponent implements OnInit, OnDestroy {
+  @ViewChild('timetableDialog') private timetableDialog!: ElementRef<HTMLDialogElement>;
   readonly academicYearOptions = Constant.ACADEMIC_YEAR_OPTIONS;
   selectedAcademicYear = this.currentSession();
   selectedExamId: number | null = null; selectedGradeId: number | null = null;
@@ -73,7 +74,7 @@ export class AdmitCardComponent implements OnInit, OnDestroy {
   onSessionChange(): void { this.selectedExamId = null; this.selectedGradeId = null; this.onGradeChange(); }
   onGradeChange(): void { this.selectedSection = ''; this.selectedStudentId = null; this.invalidate(); }
   onSectionChange(): void { this.selectedStudentId = null; this.invalidate(); }
-  invalidate(): void { this.loadVersion++; this.isLoading = false; this.hasSearched = false; this.fullData = []; this.previewCard = null; this.errorMessage = ''; this.skip = 0; this.applyPagination(); }
+  invalidate(): void { this.timetableDialog?.nativeElement.close(); this.loadVersion++; this.isLoading = false; this.hasSearched = false; this.fullData = []; this.previewCard = null; this.errorMessage = ''; this.skip = 0; this.applyPagination(); }
   clearFilters(): void { this.selectedAcademicYear = this.currentSession(); this.onSessionChange(); }
   private filters(): AdmitCardFilters { return {academicYear: this.selectedAcademicYear, examId: this.selectedExamId, gradeId: this.selectedGradeId, section: this.selectedSection, studentAcademicId: this.selectedStudentId}; }
   get canSearch(): boolean { return !!this.selectedAcademicYear && !!this.selectedExamId && !!this.selectedGradeId && !this.isMastersLoading && !this.masterErrors.length; }
@@ -143,12 +144,7 @@ export class AdmitCardComponent implements OnInit, OnDestroy {
   }
   showTimetable(card: any): void {
     this.previewCard = card;
-    requestAnimationFrame(() => {
-      if (this.destroyed) return;
-      const preview = document.getElementById('admit-timetable-preview');
-      preview?.focus({preventScroll: true});
-      preview?.scrollIntoView({behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
-    });
+    this.timetableDialog.nativeElement.showModal();
   }
   private savePdf(pdf: import('jspdf').jsPDF, filename: string): void { pdf.save(filename); }
   dateLabel(value: any): string {
@@ -190,12 +186,12 @@ export class AdmitCardComponent implements OnInit, OnDestroy {
     if (match[3]) hour = hour % 12 + (match[3].toUpperCase() === 'PM' ? 12 : 0);
     return hour * 60 + minute;
   }
-  private examTime(value: any): string {
+  examTime(value: any): string {
     const minutes = this.timeMinutes(value); if (minutes === null) return String(value || '—');
     const hour = Math.floor(minutes / 60);
     return `${String(hour % 12 || 12).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')} ${hour >= 12 ? 'PM' : 'AM'}`;
   }
-  private examDuration(start: any, end: any): string {
+  examDuration(start: any, end: any): string {
     const from = this.timeMinutes(start); const to = this.timeMinutes(end);
     if (from === null || to === null || to <= from) return '—';
     const duration = to - from; const hours = Math.floor(duration / 60); const minutes = duration % 60;

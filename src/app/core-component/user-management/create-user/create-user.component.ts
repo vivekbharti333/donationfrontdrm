@@ -1,6 +1,6 @@
 import { userRolesForService } from '../user-roles';
 import { addressFields, personalFields } from '../user-form-fields';
-import { userPermissionsForService } from '../user-service-permissions';
+import { permissionOptions } from '../user-service-permissions';
 import { Component } from '@angular/core';
 import { FormGroup, FormArray, FormBuilder, Validators} from '@angular/forms';
 import { SidebarService } from 'src/app/core/core.index'; // Ensure correct import path
@@ -64,7 +64,9 @@ export class CreateUserComponent {
   }
 
   ngOnInit() {
-    this.isMainAdmin = (this.loginUser?.roleType || this.cookieService.get('roleType')) === Constant.mainAdmin;
+    const roleType = this.loginUser?.roleType || this.cookieService.get('roleType');
+    this.isMainAdmin = roleType === Constant.mainAdmin;
+    this.optionsForService = permissionOptions(roleType);
     this.createForms();
     // this.checkRoleType();
   }
@@ -236,9 +238,11 @@ export class CreateUserComponent {
     { value: 'SALE_EXECUTIVE', name: 'SALE EXECUTIVE' },
   ];
 
+  private optionsForService!: ReturnType<typeof permissionOptions>;
+
   get permissionsList() {
     const service = this.addUserForm?.get('service')?.value;
-    return userPermissionsForService(service, this.isMainAdmin);
+    return this.optionsForService(service);
   }
 
   public isTeamLeaderFielsShow() {
@@ -333,6 +337,11 @@ export class CreateUserComponent {
   saveUserDetails() {
     if (this.isSubmitting) {
       return;
+    }
+    const allowed = new Set(this.permissionsList.map(option => option.value));
+    const selected = this.addUserForm.get('permissions')?.value;
+    if (Array.isArray(selected) && selected.some(key => !allowed.has(key))) {
+      this.addUserForm.get('permissions')?.setErrors({ unauthorized: true });
     }
     if (this.addUserForm.invalid) {
       this.addUserForm.markAllAsTouched();

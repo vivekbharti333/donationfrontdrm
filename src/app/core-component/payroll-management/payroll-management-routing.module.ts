@@ -1,5 +1,8 @@
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { NgModule, inject } from '@angular/core';
+import { CanActivateChildFn, Router, RouterModule, Routes } from '@angular/router';
+import { parsePermissions } from '../../core/helpers/dashboard-permissions';
+import { routes as appRoutes } from '../../core/helpers/routes';
+import { payrollPermissions } from '../user-management/user-service-permissions';
 import { PayrollManagementComponent } from './payroll-management.component';
 import { PayrollPolicyComponent } from './payroll-policy/payroll-policy.component';
 import { UserSalaryDetailsComponent } from './user-salary-details/user-salary-details.component';
@@ -11,10 +14,20 @@ import { HolidayDetailsComponent } from './holiday-details/holiday-details.compo
 import { LeaveTypeMasterComponent } from './leave-type-master/leave-type-master.component';
 import { UserLeaveBalanceComponent } from './user-leave-balance/user-leave-balance.component';
 
+const payrollPages = new Set(payrollPermissions.map(option => option.value));
+
+const checkPayrollPermission: CanActivateChildFn = route => {
+  const page = route.routeConfig?.path ?? '';
+  if (!payrollPages.has(page)) return true; // Attendance has separate permissions.
+  const granted = parsePermissions(localStorage.getItem('menuPermission'));
+  return granted.includes(page) || inject(Router).parseUrl(appRoutes.error404);
+};
+
 const routes: Routes = [
   {
     path: '',
     component: PayrollManagementComponent,
+    canActivateChild: [checkPayrollPermission],
     children: [
       {
         path: 'enroll-user-attendance',

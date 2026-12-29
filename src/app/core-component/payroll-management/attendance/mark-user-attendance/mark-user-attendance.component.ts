@@ -3,7 +3,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { FaceLandmarker, FaceLandmarkerResult } from '../face-detection.service';
 import { PresentationCheck } from '../presentation-check';
 import { AttendanceBlink } from './attendance-blink';
-import { finalize, timeout } from 'rxjs';
+import { filter, finalize, firstValueFrom, Observable, Subject, takeUntil, timeout, timer } from 'rxjs';
+import { assessLocation } from '../attendance-geofence';
 import { CookieService } from 'ngx-cookie-service';
 import { Constant } from 'src/app/core/constant/constants';
 import { UserManagementService } from '../../../user-management/user-management.service';
@@ -65,8 +66,113 @@ export class MarkUserAttendanceComponent implements OnInit, OnDestroy {
     this.quality.height = 96;
   }
 
+  locationReady = false;
+  checkingLocation = false;
+  loadingAreas = false;
+  locationError = '';
+  locationDetails = '';
+  private readonly permissionLost = new Subject<void>();
+  private locationPermission?: PermissionStatus;
+
   ngOnInit(): void {
+    void this.checkLocation();
+    void this.monitorLocationPermission();
     if (this.canSelectUser) this.loadUsers();
+  }
+
+  private async monitorLocationPermission(): Promise<void> {
+    try {
+      const permission = await navigator.permissions.query({ name: 'geolocation' });
+      if (this.destroyed) return;
+      this.locationPermission = permission;
+      permission.onchange = () => {
+        if (permission.state !== 'granted') {
+          this.permissionLost.next();
+          this.locationDetails = '';
+          this.locationReady = false;
+          this.locationError = 'Allow location in your browser settings, then retry.';
+          this.stopCamera();
+        } else if (!this.locationReady && !this.checkingLocation) {
+          void this.checkLocation();
+        }
+      };
+    } catch {
+      // Some browsers only support checking access through getCurrentPosition.
+    }
+  }
+
+  async checkLocation(): Promise<GeolocationPosition | undefined> {
+    if (this.destroyed || this.checkingLocation) return;
+    this.locationReady = false;
+    this.locationError = '';
+    this.locationDetails = '';
+    this.checkingLocation = true;
+    this.loadingAreas = true;
+    try {
+      const result = await firstValueFrom(this.attendance.getUserAttendanceLocations(this.loginId).pipe(
+        timeout(15000), takeUntilDestroyed(this.destroyRef),
+      ));
+      if (this.destroyed) return;
+      if (Number(result.responseCode) === 204 ||
+          (Number(result.responseCode) === 200 && result.listPayload?.length === 0)) {
+        this.locationError = 'No active attendance location assigned. Contact your administrator.';
+        return;
+      }
+      if (Number(result.responseCode) !== 200 || !Array.isArray(result.listPayload)) {
+        this.locationError = 'Could not load assigned attendance locations. Please retry.';
+        return;
+      }
+      this.loadingAreas = false;
+      if (!navigator.geolocation) {
+        this.locationError = 'Location is unavailable. Use HTTPS and a browser that supports location.';
+        return;
+      }
+      const areas = result.listPayload;
+      let bestAccuracy = Infinity;
+      let problem = 'No GPS reading received. Turn on Location Services and retry.';
+      const readings = new Observable<GeolocationPosition>(subscriber => {
+        const id = navigator.geolocation.watchPosition(
+          position => this.zone.run(() => subscriber.next(position)),
+          error => {
+            if (error.code === 1) this.zone.run(() => subscriber.error(error));
+          },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+        );
+        return () => navigator.geolocation.clearWatch(id);
+      });
+      const position = await firstValueFrom(readings.pipe(
+        filter(reading => {
+          const assessment = assessLocation(areas, reading.coords);
+          if (!assessment.problem || (assessment.details && reading.coords.accuracy < bestAccuracy)) {
+            bestAccuracy = reading.coords.accuracy;
+            this.locationDetails = assessment.details;
+            problem = assessment.problem;
+          }
+          return !assessment.problem;
+        }),
+        takeUntil(timer(15000)),
+        takeUntil(this.permissionLost),
+        takeUntilDestroyed(this.destroyRef),
+      ), { defaultValue: undefined });
+      if (this.destroyed || this.locationError) return;
+      if (!position) {
+        this.locationError = problem;
+        return;
+      }
+      this.locationReady = true;
+      return position;
+    } catch (error) {
+      if (this.destroyed) return;
+      this.locationError = this.loadingAreas
+        ? 'Could not load assigned attendance locations. Please retry.'
+        : (error as GeolocationPositionError)?.code === 1
+        ? 'Allow location in your browser settings, then retry.'
+        : 'Turn on GPS or Location Services and enable precise location, then retry.';
+      return;
+    } finally {
+      this.loadingAreas = false;
+      this.checkingLocation = false;
+    }
   }
 
   private addUser(loginId: string, firstName?: string, lastName?: string): void {
@@ -100,17 +206,19 @@ export class MarkUserAttendanceComponent implements OnInit, OnDestroy {
   }
 
   selectUser(loginId: string): void {
-    if (!this.canSelectUser || this.opening || this.cameraReady || this.saving ||
+    if (!this.canSelectUser || this.opening || this.cameraReady || this.saving || this.checkingLocation ||
         !this.users.has(loginId) || loginId === this.loginId) return;
     this.loginId = loginId;
     this.photo = '';
     this.message = '';
     this.error = '';
     this.punch = null;
+    void this.checkLocation();
   }
 
   async startCamera(): Promise<void> {
-    if (this.opening || this.stream || this.saving) return;
+    if (!this.locationReady || this.opening || this.stream || this.saving) return;
+    if (!await this.checkLocation()) return;
     this.error = '';
     this.message = '';
     this.punch = null;
@@ -122,7 +230,7 @@ export class MarkUserAttendanceComponent implements OnInit, OnDestroy {
         audio: false,
         video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } },
       });
-      if (this.destroyed) {
+      if (this.destroyed || !this.locationReady) {
         stream.getTracks().forEach(track => track.stop());
         return;
       }
@@ -280,12 +388,17 @@ export class MarkUserAttendanceComponent implements OnInit, OnDestroy {
     return '';
   }
 
-  submit(): void {
-    if (!this.photo || this.saving || this.opening) return;
+  async submit(): Promise<void> {
+    if (!this.locationReady || !this.photo || this.saving || this.opening) return;
     this.saving = true;
     this.error = '';
     this.message = '';
-    this.attendance.markAttendance(this.photo, this.loginId).pipe(
+    const position = await this.checkLocation();
+    if (!position) {
+      this.saving = false;
+      return;
+    }
+    this.attendance.markAttendance(this.photo, this.loginId, position.coords).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => { this.saving = false; }),
     ).subscribe({
@@ -344,6 +457,7 @@ export class MarkUserAttendanceComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    if (this.locationPermission) this.locationPermission.onchange = null;
     this.stopCamera();
   }
 }

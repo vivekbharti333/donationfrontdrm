@@ -1,7 +1,7 @@
 import { userRolesForService } from '../user-roles';
 import { userImageSource } from '../user-image';
 import { addressFields, personalFields } from '../user-form-fields';
-import { editUserPermissionsForService } from '../user-service-permissions';
+import { permissionOptions } from '../user-service-permissions';
 import { Component, importProvidersFrom, TemplateRef } from '@angular/core';
 import { Sort } from '@angular/material/sort';
 import { MatTableDataSource } from '@angular/material/table';
@@ -132,6 +132,7 @@ export class UsersComponent {
     });
     this.getUserDetails();
     this.checkRoleType();
+    this.optionsForService = permissionOptions(this.loginUser?.roleType || this.cookieService.get('roleType'), true);
     this.getTeamleaderList();
   }
 
@@ -152,8 +153,10 @@ export class UsersComponent {
 
   private retainedPermissions: string[] = [];
 
+  private optionsForService!: ReturnType<typeof permissionOptions>;
+
   get permissionsList() {
-    return editUserPermissionsForService(this.editUserForm?.get('service')?.value, this.isMainAdmin);
+    return this.optionsForService(this.editUserForm?.get('service')?.value);
   }
 
 
@@ -275,7 +278,7 @@ export class UsersComponent {
     this.currentRoleOutsideList = this.userRoleList.some(role => role.value === user.roleType)
       ? '' : user.roleType || '';
     const savedPermissions = parsePermissions(user.permissions, service);
-    const availablePermissions = new Set(editUserPermissionsForService(service, this.isMainAdmin).map(option => option.value));
+    const availablePermissions = new Set(this.optionsForService(service).map(option => option.value));
     this.retainedPermissions = savedPermissions.filter(permission => !availablePermissions.has(permission));
 
     this.editUserForm.patchValue({
@@ -738,6 +741,11 @@ export class UsersComponent {
 
   updateUserDetails(): void {
     if (this.isUpdatingUser) return;
+    const allowed = new Set(this.permissionsList.map(option => option.value));
+    const selected = this.editUserForm.get('permissions')?.value;
+    if (Array.isArray(selected) && selected.some(key => !allowed.has(key))) {
+      this.editUserForm.get('permissions')?.setErrors({ unauthorized: true });
+    }
     if (this.editUserForm.invalid) {
       this.editUserForm.markAllAsTouched();
       this.messageService.add({ severity: 'error', summary: 'Check user details',

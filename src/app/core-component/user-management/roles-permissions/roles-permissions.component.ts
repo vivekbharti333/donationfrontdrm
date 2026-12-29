@@ -1,4 +1,5 @@
-import { payrollPermissions } from '../user-service-permissions';
+import { AuthenticationService } from 'src/app/auth/authentication.service';
+import { assignablePayrollPermissions } from '../user-service-permissions';
 import { parsePermissions } from 'src/app/core/helpers/dashboard-permissions';
 import { Component, ElementRef, ViewChild } from '@angular/core';
 import { Sort } from '@angular/material/sort';
@@ -34,7 +35,7 @@ export class RolesPermissionsComponent {
 
   public selectedOperation: 'password' | 'teamLeader' | 'role' | 'payroll' | null = null;
   public activeAction: 'password' | 'teamLeader' | 'role' | 'payroll' | null = null;
-  readonly payrollPermissions = payrollPermissions;
+  readonly payrollPermissions: ReturnType<typeof assignablePayrollPermissions>;
   public payrollForm!: FormGroup;
   public showPassword = false;
 
@@ -49,6 +50,13 @@ export class RolesPermissionsComponent {
   public changeTeamLeaderForm!: FormGroup;
   public isLoading = false;
   public loginUser: any;
+  private userOptions(users: any[]) {
+    return (users ?? []).map(user => ({
+      ...user,
+      displayName: [...[user.firstName, user.lastName].filter(Boolean), '(' + user.loginId + ')'].join(' '),
+    }));
+  }
+
   public userList: any;
   public teamLeaderList: any;
   public userRoleList: any;
@@ -85,6 +93,7 @@ export class RolesPermissionsComponent {
   //** / pagination variables
 
   constructor(
+    authentication: AuthenticationService,
     private data: DataService,
     private pagination: PaginationService,
     private router: Router,
@@ -93,6 +102,7 @@ export class RolesPermissionsComponent {
     private messageService: MessageService,
     private userManagementService: UserManagementService
   ) {
+    this.payrollPermissions = assignablePayrollPermissions(authentication.getLoginUser()?.roleType === Constant.mainAdmin);
     this.data.getDataTable().subscribe((apiRes: apiResultFormat) => {
       this.totalData = apiRes.totalData;
       this.pagination.tablePageSize.subscribe((res: tablePageSize) => {
@@ -234,7 +244,7 @@ export class RolesPermissionsComponent {
         next: (response: any) => {
          
           if (response['responseCode'] == '200') {
-            this.userList = JSON.parse(JSON.stringify(response['listPayload']));
+            this.userList = this.userOptions(response.listPayload);
             
           } else {
            
@@ -250,7 +260,7 @@ export class RolesPermissionsComponent {
       .subscribe({
         next: (response: any) => {
           if (response['responseCode'] == '200') {
-            this.teamLeaderList = JSON.parse(JSON.stringify(response['listPayload']));
+            this.teamLeaderList = this.userOptions(response.listPayload);
           } else {
           }
         },
@@ -397,7 +407,7 @@ export class RolesPermissionsComponent {
   public loadPayrollPermissions(loginId: string): void {
     const user = this.userList?.find((item: any) => item.loginId === loginId);
     const saved = parsePermissions(user?.permissions);
-    const selected = payrollPermissions.filter(option => saved.includes(option.value));
+    const selected = this.payrollPermissions.filter(option => saved.includes(option.value));
     this.payrollForm.get('permissions')?.reset(selected.map(option => option.value));
   }
 
@@ -407,7 +417,8 @@ export class RolesPermissionsComponent {
     const user = this.userList?.find((item: any) => item.loginId === loginId);
     if (!user) return;
 
-    const keys = new Set(payrollPermissions.map(option => option.value));
+    const keys = new Set(this.payrollPermissions.map(option => option.value));
+    if (!keys.size || !Array.isArray(permissions) || permissions.some(key => !keys.has(key))) return;
     const retained = parsePermissions(user.permissions).filter(key => !keys.has(key));
     const updated = [...retained, ...permissions];
     this.activeAction = 'payroll';
@@ -442,6 +453,7 @@ export class RolesPermissionsComponent {
 
   public selectOperation(operation: 'password' | 'teamLeader' | 'role' | 'payroll'): void {
     if (this.activeAction) return;
+    if (operation === 'payroll' && !this.payrollPermissions.length) return;
     this.selectedOperation = operation;
 
     setTimeout(() => {

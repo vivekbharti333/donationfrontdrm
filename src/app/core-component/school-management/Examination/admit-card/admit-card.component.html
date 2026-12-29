@@ -40,5 +40,75 @@
     <div *ngIf="!isLoading && !tableData.length" class="mobile-state" [attr.role]="errorMessage ? 'alert' : 'status'"><span class="empty-icon"><i class="feather" [ngClass]="errorMessage ? 'icon-alert-circle' : 'icon-users'" aria-hidden="true"></i></span><strong>{{errorMessage ? 'Unable to load admit cards' : hasSearched ? 'No students found' : 'Find student admit cards'}}</strong><p>{{emptyStateMessage}}</p><button *ngIf="errorMessage" type="button" class="btn outline-btn" (click)="getAdmitCards()" [disabled]="!canSearch || isDownloading">Try again</button></div>
   </div>
 <app-custom-pagination *ngIf="totalData > 0"></app-custom-pagination></div>
-  <section *ngIf="previewCard" id="admit-timetable-preview" tabindex="-1" class="result-card timetable-preview mt-3" aria-label="Student examination timetable"><div class="preview-heading"><div><h4>{{previewCard.studentName}} · {{previewCard.examName}}</h4><p>{{previewCard.academicYear}} · {{previewCard.grade}} / {{previewCard.section || '—'}}</p></div><button type="button" class="btn btn-light" (click)="previewCard=null">Close</button></div><div class="table-responsive"><table class="table"><thead><tr><th>Subject</th><th>Date</th><th>Time</th><th>Room</th><th>Instructions</th></tr></thead><tbody><tr *ngFor="let subject of previewCard.subjects"><td data-label="Subject">{{subject.subjectName}}</td><td data-label="Date">{{dateLabel(subject.examDate)}}</td><td data-label="Time">{{subject.startTime}} – {{subject.endTime}}</td><td data-label="Room">{{subject.roomNumber || '—'}}</td><td data-label="Instructions">{{subject.instructions || '—'}}</td></tr></tbody></table></div></section>
+  <dialog #timetableDialog class="timetable-preview" aria-labelledby="timetable-title"
+          (close)="previewCard = null" (click)="$event.target === timetableDialog && timetableDialog.close()">
+    <header class="timetable-header">
+      <i class="feather icon-calendar" aria-hidden="true"></i>
+      <h2 id="timetable-title">Exam timetable</h2>
+      <button type="button" class="dismiss" autofocus aria-label="Close timetable" (click)="timetableDialog.close()">
+        <i class="feather icon-x" aria-hidden="true"></i>
+      </button>
+    </header>
+    <div *ngIf="previewCard as card" class="timetable-body">
+      <div class="student-summary">
+        <img [src]="studentPhoto(card)" alt="" (error)="useDefaultStudentImage($event)">
+        <div>
+          <h3>{{ card.studentName }}</h3>
+          <p>Class {{ card.grade }}<ng-container *ngIf="card.section"> / {{ card.section }}</ng-container>
+            <span *ngIf="card.rollNumber != null && card.rollNumber !== ''"> &middot; Roll no. {{ card.rollNumber }}</span>
+          </p>
+          <p *ngIf="card.admissionNo">Admission no. {{ card.admissionNo }}</p>
+        </div>
+      </div>
+      <div class="exam-heading">
+        <h3>{{ card.examName }} <span>{{ card.academicYear }}</span></h3>
+        <span class="subject-count">{{ card.subjects?.length || 0 }} {{ card.subjects?.length === 1 ? 'subject' : 'subjects' }}</span>
+      </div>
+      <div class="table-responsive" *ngIf="card.subjects?.length; else noTimetable">
+        <table class="exam-schedule" aria-label="Student examination timetable">
+          <thead>
+            <tr>
+              <th scope="col">Subject</th>
+              <th scope="col">Date</th>
+              <th scope="col">Time</th>
+              <th scope="col">Room</th>
+              <th scope="col">Instructions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let subject of card.subjects">
+              <th scope="row" class="subject-name">
+                <span><i class="feather icon-book-open" aria-hidden="true"></i>{{ subject.subjectName }}</span>
+              </th>
+              <td class="exam-date" data-label="Date">{{ dateLabel(subject.examDate) }}</td>
+              <td class="exam-time" data-label="Time">
+                <span>{{ examTime(subject.startTime) }} &ndash; {{ examTime(subject.endTime) }}</span>
+                <small *ngIf="examDuration(subject.startTime, subject.endTime) as duration">
+                  {{ duration === '—' ? '' : duration }}
+                </small>
+              </td>
+              <td class="exam-room" data-label="Room">
+                <span *ngIf="subject.roomNumber != null && subject.roomNumber !== ''; else noRoom">{{ subject.roomNumber }}</span>
+                <ng-template #noRoom>&mdash;</ng-template>
+              </td>
+              <td class="exam-notes" data-label="Instructions">
+                <span *ngIf="subject.instructions; else noNotes">{{ subject.instructions }}</span>
+                <ng-template #noNotes><span class="no-notes">None</span></ng-template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ng-template #noTimetable><p class="mb-0">No exams scheduled for this student.</p></ng-template>
+      <p *ngIf="!invoiceHeader" class="mt-3 mb-0">Configure the school header to download this admit card.</p>
+    </div>
+    <footer class="timetable-footer">
+      <button type="button" class="btn btn-light" (click)="timetableDialog.close()">Close</button>
+      <button type="button" class="btn download-pdf" (click)="downloadCards(previewCard)"
+              [disabled]="!invoiceHeader || !previewCard?.subjects?.length || isDownloading || isLoading">
+        <i class="feather icon-download" aria-hidden="true"></i>
+        {{ isDownloading ? 'Preparing PDF...' : 'Download PDF' }}
+      </button>
+    </footer>
+  </dialog>
 </div>

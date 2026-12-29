@@ -10,7 +10,7 @@
       </div>
     </div>
     <div class="operation-options">
-      <button type="button" [class.selected]="selectedOperation === 'payroll'" (click)="selectOperation('payroll')">
+      <button *ngIf="payrollPermissions.length" type="button" [class.selected]="selectedOperation === 'payroll'" (click)="selectOperation('payroll')">
         <i class="feather icon-briefcase"></i><span><strong>Payroll permissions</strong><small>Manage payroll menu access</small></span>
       </button>
       <button type="button" [class.selected]="selectedOperation === 'role'" (click)="selectOperation('role')">
@@ -30,7 +30,7 @@
        *ngIf="selectedOperation"
        tabindex="-1"
        [attr.aria-label]="selectedOperation === 'payroll' ? 'Payroll permissions form' : selectedOperation === 'password' ? 'Change password form' : selectedOperation === 'teamLeader' ? 'Set team leader form' : 'Change role form'">
-    <form *ngIf="selectedOperation === 'payroll'" class="access-card access-card--wide" [formGroup]="payrollForm" (ngSubmit)="savePayrollPermissions()">
+    <form *ngIf="payrollPermissions.length && selectedOperation === 'payroll'" class="access-card access-card--wide" [formGroup]="payrollForm" (ngSubmit)="savePayrollPermissions()">
       <div class="card-heading">
         <span class="card-icon card-icon--role"><i class="feather icon-briefcase"></i></span>
         <div><h2>Payroll permissions</h2><p>Choose which payroll pages appear in the user's menu.</p></div>
@@ -38,10 +38,12 @@
       <div class="form-stack">
         <div class="field-group">
           <label for="payroll-user">User <span>*</span></label>
-          <mat-select id="payroll-user" class="control-select" formControlName="loginId" placeholder="Choose a user"
-            (selectionChange)="loadPayrollPermissions($event.value)">
-            <mat-option *ngFor="let user of userList" [value]="user.loginId">{{ user.firstName }} {{ user.lastName }}</mat-option>
-          </mat-select>
+          <p-dropdown inputId="payroll-user" formControlName="loginId" placeholder="Choose a user"
+            [options]="userList" optionLabel="displayName" optionValue="loginId"
+            [filter]="true" filterBy="displayName" [resetFilterOnHide]="true"
+            filterPlaceholder="Search by name or user ID" ariaFilterLabel="Search by name or user ID"
+            emptyFilterMessage="No matching users" appendTo="body" [style]="{ width: '100%' }"
+            (onChange)="loadPayrollPermissions($event.value)"></p-dropdown>
         </div>
         <div class="field-group" *ngIf="payrollForm.value.loginId">
           <label>Payroll permissions</label>
@@ -62,9 +64,11 @@
       <div class="form-stack">
         <div class="field-group">
           <label for="role-user">User <span>*</span></label>
-          <mat-select id="role-user" class="control-select" formControlName="loginId" placeholder="Choose a user">
-            <mat-option *ngFor="let user of userList" [value]="user.loginId">{{ user.firstName }} {{ user.lastName }}</mat-option>
-          </mat-select>
+          <p-dropdown inputId="role-user" formControlName="loginId" placeholder="Choose a user"
+            [options]="userList" optionLabel="displayName" optionValue="loginId"
+            [filter]="true" filterBy="displayName" [resetFilterOnHide]="true"
+            filterPlaceholder="Search by name or user ID" ariaFilterLabel="Search by name or user ID"
+            emptyFilterMessage="No matching users" appendTo="body" [style]="{ width: '100%' }"></p-dropdown>
         </div>
         <div class="field-group">
           <label for="role-type">Role <span>*</span></label>
@@ -88,15 +92,19 @@
       <div class="form-stack">
         <div class="field-group">
           <label for="team-user">Team member <span>*</span></label>
-          <mat-select id="team-user" class="control-select" formControlName="loginId" placeholder="Choose a team member">
-            <mat-option *ngFor="let user of userList" [value]="user.loginId">{{ user.firstName }} {{ user.lastName }}</mat-option>
-          </mat-select>
+          <p-dropdown inputId="team-user" formControlName="loginId" placeholder="Choose a team member"
+            [options]="userList" optionLabel="displayName" optionValue="loginId"
+            [filter]="true" filterBy="displayName" [resetFilterOnHide]="true"
+            filterPlaceholder="Search by name or user ID" ariaFilterLabel="Search by name or user ID"
+            emptyFilterMessage="No matching users" appendTo="body" [style]="{ width: '100%' }"></p-dropdown>
         </div>
         <div class="field-group">
           <label for="team-leader">Team leader <span>*</span></label>
-          <mat-select id="team-leader" class="control-select" formControlName="teamLeaderId" placeholder="Choose a team leader">
-            <mat-option *ngFor="let leader of teamLeaderList" [value]="leader.loginId">{{ leader.firstName }} {{ leader.lastName }}</mat-option>
-          </mat-select>
+          <p-dropdown inputId="team-leader" formControlName="teamLeaderId" placeholder="Choose a team leader"
+            [options]="teamLeaderList" optionLabel="displayName" optionValue="loginId"
+            [filter]="true" filterBy="displayName" [resetFilterOnHide]="true"
+            filterPlaceholder="Search by name or user ID" ariaFilterLabel="Search by name or user ID"
+            emptyFilterMessage="No matching users" appendTo="body" [style]="{ width: '100%' }"></p-dropdown>
           <small>The selected leader will become their primary contact.</small>
         </div>
       </div>
@@ -114,9 +122,11 @@
       <div class="password-layout">
         <div class="field-group">
           <label for="password-user">User <span>*</span></label>
-          <mat-select id="password-user" class="control-select" formControlName="loginId" placeholder="Choose a user">
-            <mat-option *ngFor="let user of userList" [value]="user.loginId">{{ user.firstName }} {{ user.lastName }}</mat-option>
-          </mat-select>
+          <p-dropdown inputId="password-user" formControlName="loginId" placeholder="Choose a user"
+            [options]="userList" optionLabel="displayName" optionValue="loginId"
+            [filter]="true" filterBy="displayName" [resetFilterOnHide]="true"
+            filterPlaceholder="Search by name or user ID" ariaFilterLabel="Search by name or user ID"
+            emptyFilterMessage="No matching users" appendTo="body" [style]="{ width: '100%' }"></p-dropdown>
         </div>
         <div class="field-group">
           <label for="new-password">New password <span>*</span></label>
