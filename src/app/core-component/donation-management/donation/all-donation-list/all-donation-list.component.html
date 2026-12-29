@@ -163,8 +163,7 @@
                 <th mat-sort-header="createdbyName">Received By</th>
                 <!-- <th mat-sort-header="programName">Program</th> -->
                 <th mat-sort-header="createdAt">Date & Time</th>
-                <th mat-sort-header="invoiceNumber">Invoice Number</th>
-                <th mat-sort-header="invoiceDownload">Invoice Download</th>
+                <th mat-sort-header="invoiceNumber">Receipt Number</th>
                 <th mat-sort-header="status">Status</th>
                 <th class="no-sort action-column">Action</th>
               </tr>
@@ -181,16 +180,6 @@
                 <!-- <td>{{ data.programName }}</td> -->
                 <td>{{ data.createdAt | date : "dd-MM-yyyy | HH:mm" }}</td>
                 <td>{{ data.invoiceNumber }}</td>
-
-                <td>
-                  <button class="badge-button"
-                          [ngClass]="{
-                            'badge-linesuccess': data.invoiceDownloadStatus === 'NO',
-                            'badge-linedanger': data.invoiceDownloadStatus === 'YES'
-                          }">
-                    {{ data.invoiceDownloadStatus }}
-                  </button>
-                </td>
 
                 <td>
                   <button class="badge-button"
@@ -262,18 +251,11 @@
           <p><span class="label">Program:</span> {{ d.programName }}</p>
           <p><span class="label">FRO:</span> {{ d.createdbyName }}</p>
           <p><span class="label">Date:</span> {{ d.createdAt | date:'dd/MM/yyyy | HH:mm' }}</p>
+          <p><span class="label">Receipt Number:</span> {{ d.invoiceNumber }}</p>
 
           <p>
-            <span class="label">Receipt:</span>
+            <span class="label">URL:</span>
             {{ d.receiptNumber }}
-            <strong class="bold-separator"> | </strong>
-            <span class="status-text"
-                  [ngClass]="{
-                    'status-green': d.invoiceDownloadStatus === 'NO',
-                    'status-red': d.invoiceDownloadStatus === 'YES'
-                  }">
-              {{ d.invoiceDownloadStatus }}
-            </span>
           </p>
         </div>
 
