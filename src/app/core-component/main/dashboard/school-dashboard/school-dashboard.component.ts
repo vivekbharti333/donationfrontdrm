@@ -5,6 +5,8 @@ import { HttpContext } from '@angular/common/http';
 import { SKIP_GLOBAL_SPINNER } from 'src/app/core/interceptor/spinner/spinner-context';
 import { UserManagementService } from '../../../user-management/user-management.service';
 import { userImageSource } from '../../../user-management/user-image';
+import { Holiday, HolidayDetailsService } from '../../../payroll-management/holiday-details/holiday-details.service';
+import { UserAttendenceLogsService } from '../../../payroll-management/attendance/user-attendence-logs/user-attendence-logs.service';
 import { SchoolDashboardService, SchoolDashboardSummary, SchoolAttendanceOverview, SchoolUserPunch } from './school-dashboard.service';
 import {
   ApexAxisChartSeries,
@@ -49,15 +51,6 @@ interface StatMetric {
   iconClass: string;
   delta?: string;
   note?: string;
-}
-
-interface SchoolEvent {
-  day: string;
-  month: string;
-  title: string;
-  time: string;
-  venue: string;
-  tone: string;
 }
 
 interface Admission {
@@ -110,6 +103,44 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   academicYear = '2026 - 2027';
 
   metrics: StatMetric[] = [];
+  private markedDays?: number;
+  private personalLogRequest?: Subscription;
+
+  private todayInIndia(): string {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  }
+
+  loadMyAttendance(): void {
+    if (this.isSuperAdmin) return;
+    this.personalLogRequest?.unsubscribe();
+    this.markedDays = undefined;
+    this.updateMetrics();
+    const loginId = this.cookies.get('loginId').trim();
+    const owner = this.cookies.get('superadminId');
+    if (!loginId || !owner) return;
+
+    const today = this.todayInIndia();
+    const monthStart = today.slice(0, 8) + '01';
+    this.personalLogRequest = this.attendanceLogs.getAttendanceLog(loginId).subscribe({
+      next: response => {
+        if (Number(response?.responseCode) === 204) {
+          this.markedDays = 0;
+        } else if (Number(response?.responseCode) === 200 && Array.isArray(response.listPayload)) {
+          const dates = new Set<string>();
+          for (const log of response.listPayload) {
+            const date = log.attendanceDate;
+            if (log.loginId === loginId && log.superadminId === owner && log.punchInTime &&
+                date && date >= monthStart && date <= today) {
+              dates.add(date);
+            }
+          }
+          this.markedDays = dates.size;
+        }
+        this.updateMetrics();
+      },
+      error: () => { /* Keep the unavailable placeholder instead of reporting zero days. */ },
+    });
+  }
 
   private updateMetrics(): void {
     const d = this.summary;
@@ -118,7 +149,13 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       { label: 'Total Students', value: count(d?.totalStudents), icon: 'fa-solid fa-users', iconClass: 'orange' },
       { label: "Today's Present", value: count(d?.todayPresent), icon: 'fa-solid fa-user-check', iconClass: 'green' },
       { label: "Today's Absent", value: count(d?.todayAbsent), icon: 'fa-solid fa-user-xmark', iconClass: 'purple' },
-      { label: 'Fees Collected This Month', value: this.money(d?.currentMonthFeeCollected), icon: 'fa-solid fa-indian-rupee-sign', iconClass: 'pink', note: d?.collectionMonth },
+      this.isSuperAdmin
+        ? { label: 'Fees Collected This Month', value: this.money(d?.currentMonthFeeCollected), icon: 'fa-solid fa-indian-rupee-sign', iconClass: 'pink', note: d?.collectionMonth }
+        : {
+            label: 'My Attendance This Month',
+            value: `${count(this.markedDays)} / ${count(d?.currentMonthWorkingDays ?? undefined)}`,
+            icon: 'fa-solid fa-calendar-check', iconClass: 'pink', note: 'Days marked / Working days',
+          },
       { label: 'Fee Due', value: this.money(d?.feeDue), icon: 'fa-solid fa-indian-rupee-sign', iconClass: 'blue', note: 'Total outstanding balance' },
     ];
   }
@@ -193,6 +230,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     });
   }
   ngOnDestroy(): void {
+    this.personalLogRequest?.unsubscribe();
+    this.holidayRequest?.unsubscribe();
     this.photosRequest?.unsubscribe();
     this.punchesRequest?.unsubscribe();
     this.attendanceRequest?.unsubscribe();
@@ -200,6 +239,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     this.enrollmentRequest?.unsubscribe();
   }
   loadDashboard(): void {
+    this.loadMyAttendance();
+    this.loadHolidays();
     this.loadUserPunches();
     this.loadAttendanceOverview();
     this.loadEnrollment();
@@ -303,12 +344,37 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     });
   }
 
-  readonly events: SchoolEvent[] = [
-    { day: '10', month: 'SEP', title: 'Parent-Teacher Meeting', time: '10:00 AM - 1:00 PM', venue: 'School Auditorium', tone: 'orange' },
-    { day: '12', month: 'SEP', title: 'Science Exhibition', time: '09:00 AM - 4:00 PM', venue: 'Main Hall', tone: 'blue' },
-    { day: '15', month: 'SEP', title: 'Mid Term Exam Begins', time: 'All Day', venue: 'All Classes', tone: 'purple' },
-    { day: '20', month: 'SEP', title: 'Sports Day', time: '09:00 AM - 5:00 PM', venue: 'School Ground', tone: 'green' },
-  ];
+  readonly canViewHolidays: boolean;
+  readonly holidayTones = ['orange', 'blue', 'purple', 'green'];
+  holidays: Holiday[] = [];
+  holidaysLoading = false;
+  holidaysError = false;
+  private holidayRequest?: Subscription;
+
+  loadHolidays(): void {
+    if (!this.canViewHolidays) return;
+    this.holidayRequest?.unsubscribe();
+    this.holidays = [];
+    this.holidaysLoading = true;
+    this.holidaysError = false;
+    const fromDate = this.todayInIndia();
+    this.holidayRequest = this.holidayService.getHolidayDetails({ fromDate }).subscribe({
+      next: response => {
+        this.holidaysLoading = false;
+        if (Number(response?.responseCode) === 204) return;
+        if (Number(response?.responseCode) !== 200 || !Array.isArray(response.listPayload)) {
+          this.holidaysError = true;
+          return;
+        }
+        this.holidays = response.listPayload.filter(row => row.holidayDate >= fromDate)
+          .sort((a, b) => a.holidayDate.localeCompare(b.holidayDate));
+      },
+      error: () => {
+        this.holidaysLoading = false;
+        this.holidaysError = true;
+      }
+    });
+  }
 
   readonly admissions: Admission[] = [
     // { name: 'Aarav Mehta', className: 'Class 1', date: '10 Sep 2026', status: 'Confirmed' },
@@ -345,9 +411,13 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     private cookies: CookieService,
     private users: UserManagementService,
     private authentication: AuthenticationService, 
-    private dashboardService: SchoolDashboardService) 
+    private dashboardService: SchoolDashboardService,
+    private holidayService: HolidayDetailsService,
+    private attendanceLogs: UserAttendenceLogsService)
     {
     this.isSuperAdmin = cookies.get('roleType') === Constant.superAdmin;
+    this.canViewHolidays = (this.isSuperAdmin || cookies.get('roleType') === Constant.mainAdmin)
+      && !!cookies.get('superadminId');
     this.updateMetrics();
     const loginUser: any = this.authentication.getLoginUser();
     if (loginUser && (loginUser.firstName || loginUser.name || loginUser.userName)) {

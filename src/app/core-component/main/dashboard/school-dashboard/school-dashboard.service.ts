@@ -25,6 +25,7 @@ export interface SchoolDashboardSummary {
   todayPresent: number;
   todayAbsent: number;
   currentMonthFeeCollected: number;
+  currentMonthWorkingDays?: number | null;
   todayFeeCollected?: number;
   yesterdayFeeCollected?: number;
   lastMonthFeeCollected?: number;

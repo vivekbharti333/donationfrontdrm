@@ -13,7 +13,7 @@ export interface Holiday extends HolidayFields {
   id: number;
 }
 
-export type HolidayPeriod = { year: number; month?: number } | { fromDate: string; toDate: string };
+export type HolidayPeriod = { year: number; month?: number } | { fromDate: string; toDate?: string };
 
 interface HolidayResponse {
   responseCode: number;

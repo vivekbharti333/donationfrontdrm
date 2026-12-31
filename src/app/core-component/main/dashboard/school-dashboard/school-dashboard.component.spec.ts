@@ -1,11 +1,96 @@
 import { of, Subject, throwError } from 'rxjs';
 import { SchoolDashboardComponent } from './school-dashboard.component';
+import { Constant } from 'src/app/core/constant/constants';
 
-function createDashboard(service: any) {
+function createDashboard(service: any, holidays: any = {}, role = '', logs?: any) {
+  const cookies: Record<string, string> = { roleType: role, superadminId: '42', loginId: logs ? 'staff1' : '' };
   return new SchoolDashboardComponent(
-    { get: () => '' } as any, {} as any, { getLoginUser: () => ({}) } as any, service
+    { get: (key: string) => cookies[key] || '' } as any, {} as any, { getLoginUser: () => ({}) } as any, service, holidays, logs
   );
 }
+
+describe('School dashboard fourth card', () => {
+  it('counts distinct personal punch-in dates through today using the Indian month', () => {
+    jasmine.clock().install();
+    try {
+      jasmine.clock().mockDate(new Date('2026-12-14T19:00:00Z'));
+      const row = { loginId: 'staff1', superadminId: '42', attendanceDate: '2026-12-01', punchInTime: '09:00' };
+      const getAttendanceLog = jasmine.createSpy().and.returnValue(of({ responseCode: 200, listPayload: [
+        row, row, { ...row, attendanceDate: '2026-12-15' }, { ...row, attendanceDate: '2026-11-30' },
+        { ...row, attendanceDate: '2026-12-16' }, { ...row, attendanceDate: '2026-12-02', loginId: 'staff2' },
+        { ...row, attendanceDate: '2026-12-03', superadminId: '43' }, { ...row, attendanceDate: '2026-12-04', punchInTime: null }
+      ] }));
+      const component = createDashboard({}, {}, Constant.admin, { getAttendanceLog });
+      component.loadMyAttendance();
+      expect(getAttendanceLog).toHaveBeenCalledWith('staff1');
+      expect(component.metrics[3].label).toBe('My Attendance This Month');
+      expect(component.metrics[3].value).toBe('2 / -');
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('distinguishes no marks from an unavailable log', () => {
+    const getAttendanceLog = jasmine.createSpy().and.returnValues(of({ responseCode: 200, listPayload: [] }), throwError(() => new Error()));
+    const component = createDashboard({}, {}, 'TEACHER', { getAttendanceLog });
+    component.loadMyAttendance();
+    expect(component.metrics[3].value).toBe('0 / -');
+    component.loadMyAttendance();
+    expect(component.metrics[3].value).toBe('- / -');
+  });
+
+  it('keeps monthly working days when personal attendance arrives after dashboard totals', () => {
+    const pending = new Subject<any>();
+    const component = createDashboard({
+      getSchoolDashboard: () => of({ responseCode: 200, payload: { currentMonthWorkingDays: 25 } }),
+      getSchoolAttendanceOverview: () => of({ responseCode: 204 }),
+      getSchoolStudentEnrollment: () => of({ responseCode: 204 }),
+    }, {}, 'TEACHER', { getAttendanceLog: () => pending });
+    component.loadDashboard();
+    expect(component.metrics[3].value).toBe('- / 25');
+    pending.next({ responseCode: 204 });
+    expect(component.metrics[3].value).toBe('0 / 25');
+    component.ngOnDestroy();
+  });
+
+  it('keeps fees and skips personal attendance for superadmins', () => {
+    const getAttendanceLog = jasmine.createSpy();
+    const component = createDashboard({}, {}, Constant.superAdmin, { getAttendanceLog });
+    component.loadMyAttendance();
+    expect(getAttendanceLog).not.toHaveBeenCalled();
+    expect(component.metrics[3].label).toBe('Fees Collected This Month');
+  });
+});
+
+describe('School dashboard holidays', () => {
+  it('shows today and future holidays in date order across years', () => {
+    const getHolidayDetails = jasmine.createSpy().and.callFake(({ fromDate }) => of({
+      responseCode: 200, listPayload: ['2099-01-01', '2000-01-01', fromDate].map(holidayDate => ({ holidayDate }))
+    }));
+    const component = createDashboard({}, { getHolidayDetails }, Constant.superAdmin);
+    component.loadHolidays();
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    expect(getHolidayDetails).toHaveBeenCalledWith({ fromDate: today });
+    expect(component.holidays.map(row => row.holidayDate)).toEqual([today, '2099-01-01']);
+  });
+
+  it('clears a failed request on retry and treats 204 as empty', () => {
+    const getHolidayDetails = jasmine.createSpy().and.returnValues(throwError(() => new Error()), of({ responseCode: 204 }));
+    const component = createDashboard({}, { getHolidayDetails }, Constant.mainAdmin);
+    component.loadHolidays();
+    expect(component.holidaysError).toBeTrue();
+    component.loadHolidays();
+    expect(component.holidaysError).toBeFalse();
+    expect(component.holidaysLoading).toBeFalse();
+    expect(component.holidays).toEqual([]);
+  });
+
+  it('skips the request for users without holiday access', () => {
+    const getHolidayDetails = jasmine.createSpy();
+    createDashboard({}, { getHolidayDetails }).loadHolidays();
+    expect(getHolidayDetails).not.toHaveBeenCalled();
+  });
+});
 
 describe('School dashboard enrollment', () => {
   let component: SchoolDashboardComponent;

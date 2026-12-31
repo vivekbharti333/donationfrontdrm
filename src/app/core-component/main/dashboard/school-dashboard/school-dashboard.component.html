@@ -256,30 +256,31 @@
     </div>
   </section>
 
-  <section class="dash-grid middle-grid">
-    <ng-container *ngTemplateOutlet="upcomingEventsCard"></ng-container>
-  </section>
-
-  <ng-template #upcomingEventsCard>
-    <div class="dash-card">
+  <section *ngIf="canViewHolidays" class="dash-grid middle-grid">
+    <div class="dash-card holiday-card">
       <div class="card-head">
-        <h4><i class="feather icon-calendar"></i> Upcoming Events</h4>
-        <a class="view-all" href="javascript:void(0);">View All</a>
+        <h4 id="holiday-heading"><i class="feather icon-calendar"></i> Upcoming Holidays</h4>
       </div>
-      <div class="card-body event-list">
-        <div class="event-item" *ngFor="let event of events">
-          <div class="event-date" [ngClass]="event.tone">
-            <strong>{{ event.day }}</strong>
-            <small>{{ event.month }}</small>
+      <div class="card-body event-list" role="region" aria-labelledby="holiday-heading" tabindex="0">
+        @if (holidaysLoading) {
+          <p role="status">Loading holidays…</p>
+        } @else if (holidaysError) {
+          <p role="alert">Could not load holidays. <button type="button" class="view-all" (click)="loadHolidays()">Retry</button></p>
+        } @else if (!holidays.length) {
+          <p role="status">No upcoming holidays.</p>
+        }
+        <div class="event-item" *ngFor="let holiday of holidays; let i = index">
+          <div class="event-date" [ngClass]="holidayTones[i % holidayTones.length]">
+            <strong>{{ holiday.holidayDate | date:'dd' }}</strong>
+            <small>{{ holiday.holidayDate | date:'MMM' | uppercase }}</small>
           </div>
           <div class="event-info">
-            <strong>{{ event.title }}</strong>
-            <small><i class="feather icon-clock"></i>{{ event.time }}</small>
-            <small><i class="feather icon-map-pin"></i>{{ event.venue }}</small>
+            <strong>{{ holiday.holidayName }}</strong>
+            <small><i class="feather icon-calendar"></i>{{ holiday.holidayDate | date:'EEEE, d MMMM yyyy' }}</small>
+            <small><i class="feather icon-tag"></i>{{ holiday.isPaid ? 'Paid holiday' : 'Unpaid holiday' }}</small>
           </div>
-          <i class="feather icon-chevron-right event-arrow"></i>
         </div>
       </div>
     </div>
-  </ng-template>
+  </section>
 </div>

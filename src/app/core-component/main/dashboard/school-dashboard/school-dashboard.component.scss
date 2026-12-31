@@ -431,8 +431,21 @@
 }
 .attendance-note i { font-size: 15px; }
 
-/* ---------- Events ---------- */
-.event-list { padding: 8px 12px; }
+/* ---------- Upcoming holidays ---------- */
+.holiday-card {
+  height: 380px;
+  .card-head { flex: 0 0 auto; }
+  .event-list {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 8px 12px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #cdd4de transparent;
+  }
+}
+button.view-all { border: 0; background: transparent; padding: 6px 0; }
+.event-list p { margin: 10px 8px; font-size: 13px; color: var(--muted); }
 .event-item {
   display: flex;
   align-items: center;
@@ -456,7 +469,7 @@
 }
 .event-date strong { font-size: 15px; }
 .event-date small { font-size: 9px; font-weight: 700; letter-spacing: 0.4px; }
-.event-info { flex: 1; min-width: 0; }
+.event-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .event-info strong { display: block; font-size: 12.5px; margin-bottom: 3px; }
 .event-info small {
   display: flex;
@@ -467,7 +480,6 @@
   line-height: 1.5;
 }
 .event-info small i { font-size: 11px; }
-.event-arrow { color: #c4c9d2; font-size: 15px; }
 
 /* ---------- Admissions table ---------- */
 .admissions-table { margin: 0; }
